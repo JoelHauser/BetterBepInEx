@@ -307,14 +307,7 @@ namespace BetterBepInEx
             }
 
             Event e = Event.current;
-            if (IsCapturing && e.isMouse && e.button != 0)
-            {
-                // A mouse button being bound (Mouse2, the middle button, to Mouse6) is read from Input in Update.
-                // Let through, the press clicked whatever was under the cursor: GUI.Button answers
-                // every button, so over the listening field it toggled the capture off, and over
-                // the backdrop it faded the menu, which cancels it. Either way the old bind stayed.
-                e.Use();
-            }
+            SwallowCaptureClick();
             bool mouseOver = _rect.Contains(e.mousePosition);
             PointerOver = mouseOver;
             if (Passive && e.type == EventType.MouseDown && mouseOver)
@@ -394,8 +387,26 @@ namespace BetterBepInEx
             }
         }
 
+        /// <summary>
+        /// While a key is being bound, a right, middle or side mouse button is the key, read in
+        /// Update, not a click. Let through, GUI.Button answers every button: over the listening
+        /// field it toggled the capture off, over the backdrop it faded the menu, which cancels it,
+        /// and the old bind stayed (Forge issues #1 and #3). Called at the top of OnGUI AND of every
+        /// window function: IMGUI hands mouse events to the windows before the rest of OnGUI runs,
+        /// so using the event in OnGUI alone came too late.
+        /// </summary>
+        private void SwallowCaptureClick()
+        {
+            Event e = Event.current;
+            if (IsCapturing && e.isMouse && e.button != 0)
+            {
+                e.Use();
+            }
+        }
+
         private void DrawBackdrop(int id)
         {
+            SwallowCaptureClick();
             Event e = Event.current;
             if (e.type == EventType.Repaint)
             {
@@ -424,6 +435,7 @@ namespace BetterBepInEx
 
         private void DrawWindow(int id)
         {
+            SwallowCaptureClick();
             _model.RecordDepth++;
             GUI.enabled = true;
             GUI.color = new Color(1f, 1f, 1f, _alpha);

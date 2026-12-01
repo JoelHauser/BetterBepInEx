@@ -45,6 +45,7 @@ namespace BetterBepInEx
         private bool _hotkeyOverrideBefore;
         private readonly List<KeyCode> _capturePressed = new List<KeyCode>();
         private KeyCode[] _keysToCheck;
+        private readonly bool[] _mouseWasDown = new bool[NativeMouse.Buttons.Length];
 
         private readonly HashSet<Row> _expandedColors = new HashSet<Row>();
         private readonly Dictionary<object, float> _switchAnim = new Dictionary<object, float>();
@@ -668,6 +669,7 @@ namespace BetterBepInEx
 
         private void DrawPopup(int id)
         {
+            SwallowCaptureClick();
             PopupState popup = _popup;
             if (popup == null)
             {
@@ -857,6 +859,11 @@ namespace BetterBepInEx
             _capturing = row;
             _captureStarted = Time.realtimeSinceStartup;
             _capturePressed.Clear();
+            // A button already held when listening starts is not a press.
+            for (int i = 0; i < NativeMouse.Buttons.Length; i++)
+            {
+                _mouseWasDown[i] = NativeMouse.IsDown(NativeMouse.Buttons[i]);
+            }
             // So pressing F12 to bind it does not also close the menu. Put back as found: a mod
             // may hold the override on for its own reasons.
             _hotkeyOverrideBefore = _stock.OverrideHotkey;
@@ -939,11 +946,26 @@ namespace BetterBepInEx
                     _capturePressed.Add(key);
                 }
             }
+            // Mouse buttons from Windows too: Unity's Input did not see them for some players.
+            for (int i = 0; i < NativeMouse.Buttons.Length; i++)
+            {
+                KeyCode button = NativeMouse.Buttons[i];
+                bool down = NativeMouse.IsDown(button);
+                if (down && !_mouseWasDown[i] && !_capturePressed.Contains(button))
+                {
+                    _capturePressed.Add(button);
+                }
+                _mouseWasDown[i] = down;
+            }
 
             KeyCode released = KeyCode.None;
             foreach (KeyCode key in _capturePressed)
             {
-                if (input.GetKeyUp(key) || !input.GetKey(key))
+                // Windows has the last word on the mouse buttons it reports.
+                bool up = Array.IndexOf(NativeMouse.Buttons, key) >= 0
+                    ? !NativeMouse.IsDown(key)
+                    : input.GetKeyUp(key) || !input.GetKey(key);
+                if (up)
                 {
                     released = key;
                     break;
