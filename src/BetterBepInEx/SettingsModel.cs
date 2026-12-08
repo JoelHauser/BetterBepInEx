@@ -96,13 +96,24 @@ namespace BetterBepInEx
 
         private string _defaultSerialized;
 
+        /// <summary>
+        /// The default this row shows, resets to and counts "changed" against. A mod can give the
+        /// menu its own default (ConfigurationManagerAttributes.DefaultValue or [DefaultValue]) that
+        /// differs from the one it bound the entry with, or is the wrong type (1 for a float). Using
+        /// the entry's default for one and the mod's for the others listed settings as changed while
+        /// offering to reset them to the value they already had.
+        /// </summary>
+        public object Default;
+
         public void InitDefault()
         {
-            if (Entry != null)
+            Default = EffectiveDefault(Setting, Entry);
+            _defaultSerialized = null;
+            if (Entry != null && Default != null && Entry.SettingType.IsInstanceOfType(Default))
             {
                 try
                 {
-                    _defaultSerialized = TomlTypeConverter.ConvertToString(Entry.DefaultValue, Entry.SettingType);
+                    _defaultSerialized = TomlTypeConverter.ConvertToString(Default, Entry.SettingType);
                 }
                 catch (Exception)
                 {
@@ -113,6 +124,37 @@ namespace BetterBepInEx
             RefreshChanged();
         }
 
+        /// <summary>The menu's default, converted to the setting's type; the entry's own if it cannot be.</summary>
+        internal static object EffectiveDefault(SettingEntryBase setting, ConfigEntryBase entry)
+        {
+            object def = setting.DefaultValue;
+            Type type = setting.SettingType;
+            if (def == null || type.IsInstanceOfType(def))
+            {
+                return def;
+            }
+            try
+            {
+                if (def is string s && TomlTypeConverter.CanConvert(type))
+                {
+                    return TomlTypeConverter.ConvertToValue(s, type);
+                }
+                if (type.IsEnum)
+                {
+                    return def is string name ? Enum.Parse(type, name, true) : Enum.ToObject(type, Convert.ToInt64(def));
+                }
+                if (def is IConvertible && (type.IsPrimitive || type == typeof(decimal)))
+                {
+                    return Convert.ChangeType(def, type, System.Globalization.CultureInfo.InvariantCulture);
+                }
+            }
+            catch (Exception)
+            {
+                // Falls through to the entry's own default.
+            }
+            return entry != null ? entry.DefaultValue : def;
+        }
+
         public void RefreshChanged()
         {
             if (IsMenuHotkey)
@@ -120,7 +162,7 @@ namespace BetterBepInEx
                 IsChanged = false;
                 return;
             }
-            object def = Setting.DefaultValue;
+            object def = Default;
             if (def == null && !Setting.SettingType.IsClass)
             {
                 IsChanged = false;

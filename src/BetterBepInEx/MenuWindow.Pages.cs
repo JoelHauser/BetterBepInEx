@@ -945,7 +945,7 @@ namespace BetterBepInEx
                 {
                     if (row.IsChanged && row.CanReset)
                     {
-                        _model.Write(row, row.Setting.DefaultValue);
+                        _model.Write(row, row.Default);
                         n++;
                     }
                 }
@@ -1002,7 +1002,7 @@ namespace BetterBepInEx
                 if (GUILayout.Button(row.ResetLabel, _skin.LinkButton, NoExpand))
                 {
                     CommitEdit();
-                    _model.Write(row, row.Setting.DefaultValue);
+                    _model.Write(row, row.Default);
                 }
             }
             GUILayout.EndHorizontal();
@@ -1102,7 +1102,7 @@ namespace BetterBepInEx
 
         private static string DefaultText(Row row)
         {
-            object def = row.Setting.DefaultValue;
+            object def = row.Default;
             switch (row.Kind)
             {
                 case RowKind.Shortcut:
