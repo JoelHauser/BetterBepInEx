@@ -170,7 +170,10 @@ namespace BetterBepInEx
             }
             if (Entry != null && _defaultSerialized != null)
             {
-                IsChanged = Entry.GetSerializedValue() != _defaultSerialized;
+                // Text alone can differ for equal values: a keybind bound with
+                // new KeyboardShortcut(KeyCode.None) keeps KeyboardShortcut.Empty as its value
+                // (BepInEx skips setting an equal value), which writes "" while the default writes "None".
+                IsChanged = Entry.GetSerializedValue() != _defaultSerialized && !Equals(Setting.Get(), def);
             }
             else
             {
