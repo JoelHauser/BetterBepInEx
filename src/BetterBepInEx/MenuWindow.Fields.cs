@@ -939,8 +939,15 @@ namespace BetterBepInEx
                 _keysToCheck = input.SupportedKeyCodes.Where(k => k != KeyCode.None && k != KeyCode.Mouse0).ToArray();
             }
 
+            bool ignoreF13 = _plugin.IgnoreF13.Value;
             foreach (KeyCode key in _keysToCheck)
             {
+                // Overlays (NVIDIA FrameView, Steam, Discord) send phantom F13 presses, which
+                // would be bound in place of the key the player pressed.
+                if (ignoreF13 && key == KeyCode.F13)
+                {
+                    continue;
+                }
                 if (input.GetKeyDown(key) && !_capturePressed.Contains(key))
                 {
                     _capturePressed.Add(key);

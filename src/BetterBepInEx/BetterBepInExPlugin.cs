@@ -30,7 +30,7 @@ namespace BetterBepInEx
         public const string PluginName = "BetterBepInEx";
 
         /// <summary>Must match the csproj's Version. Two places, and they have to agree.</summary>
-        public const string PluginVersion = "1.0.8";
+        public const string PluginVersion = "1.0.9";
 
         private const string GameFontHint = "Bender";
 
@@ -58,6 +58,7 @@ namespace BetterBepInEx
         internal ConfigEntry<bool> CompactRows;
         internal ConfigEntry<ModSort> SortMods;
         internal ConfigEntry<string> RecentMods;
+        internal ConfigEntry<bool> IgnoreF13;
 
         private StockManager _stock;
         private SettingsModel _model;
@@ -96,6 +97,10 @@ namespace BetterBepInEx
                 new AcceptableValueRange<float>(0.1f, 1f)));
             DimBackground = Config.Bind("General", "Dim the game behind the menu", true,
                 "Darken the screen behind the menu.");
+            IgnoreF13 = Config.Bind("General", "Ignore F13 when binding keys", true,
+                "Leave F13 out when you set a keybind. Overlays and tools such as NVIDIA FrameView, Steam or "
+                + "Discord can send fake F13 presses, which got bound instead of the key you pressed. Turn off "
+                + "if your keyboard has a real F13 key you want to bind.");
             ShowDescriptions = Config.Bind("General", "Show descriptions under settings", true,
                 "Print each setting's description under its name. Off shows it when you hover the name instead.");
             // The title bar's Show advanced button is this setting's only control; the model leaves
