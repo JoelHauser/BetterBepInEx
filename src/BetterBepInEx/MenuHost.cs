@@ -9,6 +9,8 @@ namespace BetterBepInEx
     /// </summary>
     internal sealed class MenuHost : MonoBehaviour
     {
+        public MenuHost(System.IntPtr pointer) : base(pointer) { }
+
         internal MenuWindow Menu;
 
         private void OnGUI()

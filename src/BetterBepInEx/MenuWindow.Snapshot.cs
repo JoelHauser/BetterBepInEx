@@ -7,6 +7,10 @@ using UnityEngine;
 
 namespace BetterBepInEx
 {
+    // The game's interop assemblies have global-namespace types with these names; an alias
+    // inside the namespace takes precedence over them.
+    using Paths = BepInEx.Paths;
+
     /// <summary>
     /// The Screenshot button on a mod's page: a picture of every setting the page shows, with the
     /// changed ones marked, for sending to whoever asked for your config. It only reads settings.
@@ -115,7 +119,7 @@ namespace BetterBepInEx
             }
             catch (Exception e)
             {
-                BetterBepInExPlugin.Log.LogError("Failed to take a screenshot of " + page.DisplayName + ": " + e);
+                BetterBepInExPlugin.Logger.LogError("Failed to take a screenshot of " + page.DisplayName + ": " + e);
                 failure = "it could not be drawn (the BepInEx log has the error)";
             }
 
@@ -139,7 +143,7 @@ namespace BetterBepInEx
                 SetStatus("Screenshot saved in " + folder + ".");
                 ShowInExplorer(files[0]);
             }
-            BetterBepInExPlugin.Log.LogInfo("Saved a screenshot of " + page.DisplayName + "'s settings: " + string.Join(", ", files.ToArray()));
+            BetterBepInExPlugin.Logger.LogInfo("Saved a screenshot of " + page.DisplayName + "'s settings: " + string.Join(", ", files.ToArray()));
         }
 
         /// <summary>Draws, reads back and saves the picture. Returns why it failed, or null.</summary>
@@ -161,7 +165,7 @@ namespace BetterBepInEx
             try
             {
                 GL.LoadPixelMatrix(0, screenWidth, screenHeight, 0);
-                GUI.color = Color.white;
+                GUI.color = UMath.ColorWhite;
                 GUI.enabled = true;
                 bool? flipped = DrawsFlipped(screenWidth, screenHeight);
                 if (flipped == null)
@@ -185,7 +189,7 @@ namespace BetterBepInEx
                     for (int top = partTop; top < partTop + partHeight; top += screenHeight)
                     {
                         s.TileTop = top;
-                        s.TileHeight = Mathf.Min(screenHeight, partTop + partHeight - top);
+                        s.TileHeight = UMath.Min(screenHeight, partTop + partHeight - top);
                         DrawSnapshotTile(s);
                         // ReadPixels counts rows up from the bottom. Upright, the tile is the
                         // target's top rows and goes where it sits in the picture. Upside down, it
@@ -235,8 +239,8 @@ namespace BetterBepInEx
         /// </summary>
         private bool? DrawsFlipped(int width, int height)
         {
-            _skin.Fill(new Rect(0, 0, width, height), Color.black);
-            _skin.Fill(new Rect(0, 0, 8, 8), Color.white);
+            _skin.Fill(new Rect(0, 0, width, height), UMath.ColorBlack);
+            _skin.Fill(new Rect(0, 0, 8, 8), UMath.ColorWhite);
             Texture2D probe = new Texture2D(8, 16, TextureFormat.RGB24, false);
             try
             {
@@ -286,7 +290,7 @@ namespace BetterBepInEx
             }
             catch (Exception e)
             {
-                BetterBepInExPlugin.Log.LogError("Could not save a screenshot to " + file + ": " + e);
+                BetterBepInExPlugin.Logger.LogError("Could not save a screenshot to " + file + ": " + e);
                 return "it could not be saved (the BepInEx log has the error)";
             }
         }
@@ -313,7 +317,7 @@ namespace BetterBepInEx
             }
             catch (Exception e)
             {
-                BetterBepInExPlugin.Log.LogWarning("Could not open the screenshot's folder: " + e.Message);
+                BetterBepInExPlugin.Logger.LogWarning("Could not open the screenshot's folder: " + e.Message);
             }
         }
 
@@ -324,7 +328,7 @@ namespace BetterBepInEx
         {
             // Black first: the window colour may be see-through, and the last tile is still there.
             Rect tile = new Rect(0, 0, s.Width, s.TileHeight);
-            _skin.Fill(tile, Color.black);
+            _skin.Fill(tile, UMath.ColorBlack);
             _skin.Fill(tile, Skin.WindowBg);
 
             float top = s.TileTop;
@@ -355,46 +359,46 @@ namespace BetterBepInEx
             card.Draw(r, false, false, false, false);
             if (!item.First)
             {
-                _skin.Fill(new Rect(r.x + U(16), r.y, r.width - U(32), 1), Skin.Divider);
+                _skin.Fill(new Rect(UMath.X(r) + U(16), UMath.Y(r), UMath.Width(r) - U(32), 1), Skin.Divider);
             }
             if (row.IsChanged)
             {
-                float h = Mathf.Max(U(16), r.height - U(28));
-                _skin.Fill(new Rect(r.x + U(5), r.y + Mathf.Round((r.height - h) / 2f), U(3), h), Skin.Accent);
+                float h = UMath.Max(U(16), UMath.Height(r) - U(28));
+                _skin.Fill(new Rect(UMath.X(r) + U(5), UMath.Y(r) + UMath.Round((UMath.Height(r) - h) / 2f), U(3), h), Skin.Accent);
             }
 
             float textWidth = SnapshotTextWidth(s, card);
-            Rect name = new Rect(r.x + card.padding.left, r.y + card.padding.top, textWidth, item.NameH);
+            Rect name = new Rect(UMath.X(r) + card.padding.left, UMath.Y(r) + card.padding.top, textWidth, item.NameH);
             _skin.Label.Draw(name, row.NamePlain, false, false, false, false);
             if (item.Default != null)
             {
-                _skin.Small.Draw(new Rect(name.x, name.yMax, textWidth, item.H - card.padding.vertical - item.NameH), item.Default, false, false, false, false);
+                _skin.Small.Draw(new Rect(UMath.X(name), UMath.YMax(name), textWidth, item.H - card.padding.vertical - item.NameH), item.Default, false, false, false, false);
             }
 
-            Rect value = new Rect(r.xMax - card.padding.right - s.ValueWidth, r.y + card.padding.top, s.ValueWidth, r.height - card.padding.vertical);
-            float mid = value.y + Mathf.Round((value.height - item.ValueH) / 2f);
+            Rect value = new Rect(UMath.XMax(r) - card.padding.right - s.ValueWidth, UMath.Y(r) + card.padding.top, s.ValueWidth, UMath.Height(r) - card.padding.vertical);
+            float mid = UMath.Y(value) + UMath.Round((UMath.Height(value) - item.ValueH) / 2f);
             switch (row.Kind)
             {
                 case RowKind.Bool:
                     _switchAnim.Remove(SnapshotPillKey);
-                    DrawPill(new Rect(value.xMax - U(46), mid, U(46), U(26)), row.Setting.Get() is bool b && b, SnapshotPillKey, false);
+                    DrawPill(new Rect(UMath.XMax(value) - U(46), mid, U(46), U(26)), row.Setting.Get() is bool b && b, SnapshotPillKey, false);
                     _switchAnim.Remove(SnapshotPillKey);
                     break;
                 case RowKind.Color:
-                    Color color = row.Setting.Get() is Color c ? c : Color.clear;
+                    Color color = row.Setting.Get() is Color c ? c : UMath.ColorClear;
                     color.a = 1f;
                     float box = item.ValueH;
-                    _skin.Fill(new Rect(value.x, mid, box, box), Skin.CardBorder);
-                    _skin.Fill(new Rect(value.x + 1, mid + 1, box - 2, box - 2), color);
-                    s.ValueStyle.Draw(new Rect(value.x + box + U(8), mid, value.width - box - U(8), item.ValueH), item.Content, false, false, false, false);
+                    _skin.Fill(new Rect(UMath.X(value), mid, box, box), Skin.CardBorder);
+                    _skin.Fill(new Rect(UMath.X(value) + 1, mid + 1, box - 2, box - 2), color);
+                    s.ValueStyle.Draw(new Rect(UMath.X(value) + box + U(8), mid, UMath.Width(value) - box - U(8), item.ValueH), item.Content, false, false, false, false);
                     break;
                 case RowKind.Range:
                 case RowKind.Number:
-                    float width = Mathf.Min(U(140), value.width);
-                    s.NumberStyle.Draw(new Rect(value.xMax - width, mid, width, item.ValueH), item.Content, false, false, false, false);
+                    float width = UMath.Min(U(140), UMath.Width(value));
+                    s.NumberStyle.Draw(new Rect(UMath.XMax(value) - width, mid, width, item.ValueH), item.Content, false, false, false, false);
                     break;
                 default:
-                    s.ValueStyle.Draw(new Rect(value.x, mid, value.width, item.ValueH), item.Content, false, false, false, false);
+                    s.ValueStyle.Draw(new Rect(UMath.X(value), mid, UMath.Width(value), item.ValueH), item.Content, false, false, false, false);
                     break;
             }
         }
@@ -406,10 +410,10 @@ namespace BetterBepInEx
         private void LayoutSnapshot(Snapshot s)
         {
             Page page = s.Page;
-            s.Width = Mathf.Min((int)U(820), Screen.width);
+            s.Width = UMath.Min((int)U(820), Screen.width);
             s.Pad = U(28);
             float inner = s.Width - s.Pad * 2f;
-            s.ValueWidth = Mathf.Round(Mathf.Clamp(inner * 0.4f, U(180), U(320)));
+            s.ValueWidth = UMath.Round(UMath.Clamp(inner * 0.4f, U(180), U(320)));
             s.ValueStyle = new GUIStyle(_skin.TextField) { wordWrap = true, fixedHeight = 0f };
             s.NumberStyle = new GUIStyle(_skin.NumberField) { wordWrap = false, fixedHeight = 0f };
 
@@ -473,7 +477,7 @@ namespace BetterBepInEx
 
         private void AddSnapText(Snapshot s, ref float y, GUIContent content, GUIStyle style, float width)
         {
-            float h = Mathf.Ceil(style.CalcHeight(content, width));
+            float h = UMath.Ceil(style.CalcHeight(content, width));
             s.Items.Add(new SnapItem { Kind = SnapItemKind.Text, Content = content, Style = style, Y = y, H = h });
             y += h;
         }
@@ -482,13 +486,13 @@ namespace BetterBepInEx
         {
             GUIStyle card = CardStyle(first, last);
             float textWidth = SnapshotTextWidth(s, card);
-            float nameH = Mathf.Ceil(_skin.Label.CalcHeight(row.NamePlain, textWidth));
+            float nameH = UMath.Ceil(_skin.Label.CalcHeight(row.NamePlain, textWidth));
             GUIContent def = null;
             float defH = 0f;
             if (row.IsChanged)
             {
                 def = new GUIContent("Default: " + DefaultText(row));
-                defH = Mathf.Ceil(_skin.Small.CalcHeight(def, textWidth));
+                defH = UMath.Ceil(_skin.Small.CalcHeight(def, textWidth));
             }
 
             GUIContent value = new GUIContent(SnapshotValueText(row));
@@ -500,14 +504,14 @@ namespace BetterBepInEx
                     break;
                 case RowKind.Range:
                 case RowKind.Number:
-                    valueH = Mathf.Ceil(s.NumberStyle.CalcHeight(value, Mathf.Min(U(140), s.ValueWidth)));
+                    valueH = UMath.Ceil(s.NumberStyle.CalcHeight(value, UMath.Min(U(140), s.ValueWidth)));
                     break;
                 default:
-                    valueH = Mathf.Ceil(s.ValueStyle.CalcHeight(value, s.ValueWidth));
+                    valueH = UMath.Ceil(s.ValueStyle.CalcHeight(value, s.ValueWidth));
                     break;
             }
 
-            float h = card.padding.vertical + Mathf.Max(nameH + defH, valueH);
+            float h = card.padding.vertical + UMath.Max(nameH + defH, valueH);
             s.Items.Add(new SnapItem
             {
                 Kind = SnapItemKind.Row, Row = row, Content = value, Default = def,
@@ -541,7 +545,7 @@ namespace BetterBepInEx
         /// </summary>
         private void SplitSnapshot(Snapshot s, float height)
         {
-            int max = Mathf.Min(SnapshotMaxPart, SystemInfo.maxTextureSize);
+            int max = UMath.Min(SnapshotMaxPart, SystemInfo.maxTextureSize);
             float partTop = 0f;
             int part = 0;
             for (int i = 0; i < s.Items.Count; i++)
@@ -550,7 +554,7 @@ namespace BetterBepInEx
                 if (i > 0 && item.Y + item.H + s.Pad - partTop > max)
                 {
                     // Each part draws only its own items, so its bottom margin is empty.
-                    s.Parts.Add(new Vector2(partTop, item.Y + s.Pad));
+                    s.Parts.Add(new Vector2 { x = partTop, y = item.Y + s.Pad });
                     part++;
                     partTop = item.Y - s.Pad;
                     SnapItem before = s.Items[i - 1];
@@ -564,7 +568,7 @@ namespace BetterBepInEx
                 item.Part = part;
                 s.Items[i] = item;
             }
-            s.Parts.Add(new Vector2(partTop, Mathf.Ceil(height)));
+            s.Parts.Add(new Vector2 { x = partTop, y = UMath.Ceil(height) });
         }
     }
 }

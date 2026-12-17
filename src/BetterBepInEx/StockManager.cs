@@ -2,7 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Reflection;
 using BepInEx;
-using BepInEx.Bootstrap;
+using BepInEx.Unity.IL2CPP;
 using BepInEx.Configuration;
 using BepInEx.Logging;
 using ConfigurationManager;
@@ -12,6 +12,10 @@ using StockCM = ConfigurationManager.ConfigurationManager;
 
 namespace BetterBepInEx
 {
+    // The game's interop assemblies have global-namespace types with these names; an alias
+    // inside the namespace takes precedence over them.
+    using Paths = BepInEx.Paths;
+
     /// <summary>
     /// Everything this mod needs from the stock Configuration Manager that SPT ships (BepInEx
     /// ConfigurationManager 18.4). The stock plugin stays loaded and keeps doing three jobs: its
@@ -29,7 +33,8 @@ namespace BetterBepInEx
         public StockCM Instance { get; private set; }
 
         /// <summary>The stock menu's own hotkey, F12 by default. Shown on this mod's page.</summary>
-        public ConfigEntry<KeyboardShortcut> Hotkey { get; private set; }
+        /// <summary>The stock menu's own key (old or new shortcut type: whichever SPT's Configuration Manager binds).</summary>
+        public ConfigEntryBase Hotkey { get; private set; }
 
         private object _fieldDrawer;
         private Action<SettingEntryBase> _drawSettingValue;
@@ -48,12 +53,12 @@ namespace BetterBepInEx
 
         public bool Resolve(ManualLogSource log)
         {
-            if (!Chainloader.PluginInfos.TryGetValue(StockCM.GUID, out PluginInfo info) || info.Instance == null)
+            if (!IL2CPPChainloader.Instance.Plugins.TryGetValue(StockCM.GUID, out PluginInfo info) || !(info.Instance is StockCM stock))
             {
                 log.LogError("The stock Configuration Manager (" + StockCM.GUID + ") is not loaded.");
                 return false;
             }
-            Instance = (StockCM)info.Instance;
+            Instance = stock;
 
             try
             {
@@ -61,7 +66,7 @@ namespace BetterBepInEx
                 Type drawer = AccessTools.TypeByName("ConfigurationManager.SettingFieldDrawer");
                 Type configEntry = AccessTools.TypeByName("ConfigurationManager.ConfigSettingEntry");
 
-                Hotkey = (ConfigEntry<KeyboardShortcut>)Need(AccessTools.Field(cm, "_keybind"), "_keybind").GetValue(Instance);
+                Hotkey = Need(AccessTools.Field(cm, "_keybind"), "_keybind").GetValue(Instance) as ConfigEntryBase;
 
                 _fieldDrawer = Need(AccessTools.Field(cm, "_fieldDrawer"), "_fieldDrawer").GetValue(null);
                 MethodInfo drawValue = Need(AccessTools.Method(drawer, "DrawSettingValue"), "DrawSettingValue");
@@ -80,13 +85,13 @@ namespace BetterBepInEx
 
                 _entryProperty = Need(AccessTools.Property(configEntry, "Entry"), "ConfigSettingEntry.Entry");
                 _configSettingEntryCtor = Need(
-                    AccessTools.Constructor(configEntry, new[] { typeof(ConfigEntryBase), typeof(BaseUnityPlugin) }),
-                    "ConfigSettingEntry(ConfigEntryBase, BaseUnityPlugin)");
+                    AccessTools.Constructor(configEntry, new[] { typeof(ConfigEntryBase), typeof(PluginInfo) }),
+                    "ConfigSettingEntry(ConfigEntryBase, PluginInfo)");
 
                 _setPluginInfo = Need(AccessTools.PropertySetter(typeof(SettingEntryBase), "PluginInfo"), "SettingEntryBase.PluginInfo");
                 _setIsAdvanced = Need(AccessTools.PropertySetter(typeof(SettingEntryBase), "IsAdvanced"), "SettingEntryBase.IsAdvanced");
                 _coreConfig = (ConfigFile)Need(AccessTools.Property(typeof(ConfigFile), "CoreConfig"), "ConfigFile.CoreConfig").GetValue(null, null);
-                _coreMeta = new BepInPlugin("BepInEx", "BepInEx", typeof(Chainloader).Assembly.GetName().Version.ToString());
+                _coreMeta = new BepInPlugin("BepInEx", "BepInEx", Paths.BepInExVersion.ToString().Split('+')[0]);
             }
             catch (Exception e)
             {
@@ -143,7 +148,7 @@ namespace BetterBepInEx
         /// Configuration Manager itself is left out: its F12 key is already on this mod's page,
         /// and its other settings do nothing while this window replaces its own.
         /// </summary>
-        public List<SettingEntryBase> CollectSettings(ManualLogSource log, List<BaseUnityPlugin> withoutSettings)
+        public List<SettingEntryBase> CollectSettings(ManualLogSource log, List<PluginInfo> withoutSettings)
         {
             List<SettingEntryBase> results = new List<SettingEntryBase>();
             if (_coreConfig != null)
@@ -157,10 +162,9 @@ namespace BetterBepInEx
                 }
             }
 
-            foreach (PluginInfo info in Chainloader.PluginInfos.Values)
+            foreach (PluginInfo info in IL2CPPChainloader.Instance.Plugins.Values)
             {
-                BaseUnityPlugin plugin = info.Instance;
-                if (plugin == null || plugin == Instance)
+                if (!(info.Instance is BasePlugin plugin) || plugin == Instance)
                 {
                     continue;
                 }
@@ -168,12 +172,12 @@ namespace BetterBepInEx
                 {
                     if (plugin.Config.Count == 0)
                     {
-                        withoutSettings.Add(plugin);
+                        withoutSettings.Add(info);
                         continue;
                     }
                     foreach (KeyValuePair<ConfigDefinition, ConfigEntryBase> kv in plugin.Config)
                     {
-                        results.Add(Wrap(kv.Value, plugin));
+                        results.Add(Wrap(kv.Value, info));
                     }
                 }
                 catch (Exception e)
@@ -204,10 +208,9 @@ namespace BetterBepInEx
         public long Signature()
         {
             long signature = _coreConfig == null ? 0 : _coreConfig.Count;
-            foreach (PluginInfo info in Chainloader.PluginInfos.Values)
+            foreach (PluginInfo info in IL2CPPChainloader.Instance.Plugins.Values)
             {
-                BaseUnityPlugin plugin = info.Instance;
-                if (plugin != null)
+                if (info.Instance is BasePlugin plugin)
                 {
                     signature = signature * 31 + plugin.Config.Count + 1;
                 }
@@ -219,7 +222,7 @@ namespace BetterBepInEx
         /// Wraps a config entry the stock list leaves out (its own hotkey: the stock plugin hides
         /// itself) so this menu can show it, filed under <paramref name="owner"/>'s page.
         /// </summary>
-        public SettingEntryBase Wrap(ConfigEntryBase entry, BaseUnityPlugin owner)
+        public SettingEntryBase Wrap(ConfigEntryBase entry, PluginInfo owner)
         {
             return (SettingEntryBase)_configSettingEntryCtor.Invoke(new object[] { entry, owner });
         }

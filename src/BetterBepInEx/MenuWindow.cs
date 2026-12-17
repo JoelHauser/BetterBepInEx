@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Globalization;
 using BepInEx.Configuration;
@@ -7,6 +7,10 @@ using UnityEngine;
 
 namespace BetterBepInEx
 {
+    // The game's interop assemblies have global-namespace types with these names; an alias
+    // inside the namespace takes precedence over them.
+    using SearchQuery = BetterBepInEx.Core.SearchQuery;
+
     /// <summary>
     /// The replacement F12 window: a title bar with search, a sidebar of mods and special pages,
     /// and the selected page on the right. Plain IMGUI, like the stock menu, because mods with
@@ -33,6 +37,8 @@ namespace BetterBepInEx
         private readonly Skin _skin = new Skin();
 
         private Rect _rect;
+        // Mouse position at the top of OnGUI, outside every window and scroll view (see OpenPopup).
+        private Vector2 _screenMouse;
         private bool _rectLoaded;
 
         /// <summary>The screen size <see cref="_rect"/> was laid out for, to follow a resolution change.</summary>
@@ -93,7 +99,7 @@ namespace BetterBepInEx
 
         private GUILayoutOption[] Opts(Opt kind, float a, float b = 0f)
         {
-            Vector3 key = new Vector3((float)kind, a, b);
+            Vector3 key = new Vector3 { x = (float)kind, y = a, z = b };
             if (_options.TryGetValue(key, out GUILayoutOption[] options))
             {
                 return options;
@@ -155,9 +161,11 @@ namespace BetterBepInEx
             _plugin = plugin;
             _stock = stock;
             _model = model;
-            _drawBackdrop = DrawBackdrop;
-            _drawWindow = DrawWindow;
-            _drawPopup = DrawPopup;
+            // IL2CPP: GUI.WindowFunction is an Il2CppSystem delegate, made from a System.Action<int>.
+            // Kept in fields so the native side never holds a delegate that has been collected.
+            _drawBackdrop = (Action<int>)DrawBackdrop;
+            _drawWindow = (Action<int>)DrawWindow;
+            _drawPopup = (Action<int>)DrawPopup;
             foreach (string guid in (_plugin.Favorites.Value ?? string.Empty).Split('|'))
             {
                 if (guid.Length > 0)
@@ -264,10 +272,10 @@ namespace BetterBepInEx
                 Theme = _plugin.Theme.Value,
                 Accent = _plugin.AccentColor.Value,
                 Header = _plugin.HeaderColor.Value,
-                TextScale = Mathf.Clamp(_plugin.TextSize.Value, 0.7f, 1.6f),
+                TextScale = UMath.Clamp(_plugin.TextSize.Value, 0.7f, 1.6f),
                 Compact = _plugin.CompactRows.Value,
             };
-            bool resized = _skin.GuiSkin == null || !Mathf.Approximately(_skin.Scale, scale) || _skin.Font != font || !_skin.Options.SameSize(options);
+            bool resized = _skin.GuiSkin == null || !UMath.Approximately(_skin.Scale, scale) || _skin.Font != font || !_skin.Options.SameSize(options);
             if (resized || !_skin.Options.SameAs(options))
             {
                 _skin.Build(scale, font, options);
@@ -307,8 +315,9 @@ namespace BetterBepInEx
             }
 
             Event e = Event.current;
+            _screenMouse = e.mousePosition;
             SwallowCaptureClick();
-            bool mouseOver = _rect.Contains(e.mousePosition);
+            bool mouseOver = UMath.Contains(_rect, e.mousePosition);
             PointerOver = mouseOver;
             if (Passive && e.type == EventType.MouseDown && mouseOver)
             {
@@ -320,9 +329,9 @@ namespace BetterBepInEx
             if (e.type == EventType.Repaint)
             {
                 float target = !Passive ? 1f
-                    : mouseOver ? Mathf.Min(1f, _plugin.BackgroundOpacity.Value + 0.3f)
+                    : mouseOver ? UMath.Min(1f, _plugin.BackgroundOpacity.Value + 0.3f)
                     : _plugin.BackgroundOpacity.Value;
-                _alpha = Mathf.MoveTowards(_alpha, target, Time.unscaledDeltaTime * 6f);
+                _alpha = UMath.MoveTowards(_alpha, target, Time.unscaledDeltaTime * 6f);
             }
 
             HandleResize(e);
@@ -344,12 +353,12 @@ namespace BetterBepInEx
                 GUI.BringWindowToBack(BackdropId);
             }
 
-            GUI.color = new Color(1f, 1f, 1f, _alpha);
+            GUI.color = new Color { r = 1f, g = 1f, b = 1f, a = _alpha };
             Rect moved = GUI.Window(WindowId, _rect, _drawWindow, GUIContent.none, _skin.Window);
-            GUI.color = Color.white;
-            if (moved.position != _rect.position)
+            GUI.color = UMath.ColorWhite;
+            if (UMath.Neq(UMath.Position(moved), UMath.Position(_rect)))
             {
-                _rect.position = moved.position;
+                _rect.position = UMath.Position(moved);
                 ClampRect();
             }
 
@@ -412,10 +421,10 @@ namespace BetterBepInEx
             {
                 if (_plugin.DimBackground.Value)
                 {
-                    _skin.Fill(new Rect(0, 0, Screen.width, Screen.height), new Color(0f, 0f, 0f, 0.5f));
+                    _skin.Fill(new Rect(0, 0, Screen.width, Screen.height), new Color { r = 0f, g = 0f, b = 0f, a = 0.5f });
                 }
                 float spread = _skin.ShadowBorder - 4;
-                _skin.ShadowStyle.Draw(new Rect(_rect.x - spread, _rect.y - spread + U(6), _rect.width + spread * 2, _rect.height + spread * 2),
+                _skin.ShadowStyle.Draw(new Rect(UMath.X(_rect) - spread, UMath.Y(_rect) - spread + U(6), UMath.Width(_rect) + spread * 2, UMath.Height(_rect) + spread * 2),
                     false, false, false, false);
             }
             else if (e.type == EventType.MouseDown)
@@ -438,40 +447,40 @@ namespace BetterBepInEx
             SwallowCaptureClick();
             _model.RecordDepth++;
             GUI.enabled = true;
-            GUI.color = new Color(1f, 1f, 1f, _alpha);
+            GUI.color = new Color { r = 1f, g = 1f, b = 1f, a = _alpha };
             try
             {
                 _focusedName = GUIUtility.keyboardControl == 0 ? string.Empty : GUI.GetNameOfFocusedControl();
 
                 float titleHeight = _skin.T(34) + U(26);
                 float statusHeight = _skin.T(30);
-                float sidebarWidth = Mathf.Clamp(U(260), U(170), _rect.width * 0.32f);
+                float sidebarWidth = UMath.Clamp(U(260), U(170), UMath.Width(_rect) * 0.32f);
 
-                GUILayout.BeginArea(new Rect(0, 0, _rect.width, titleHeight), _skin.TitleBar);
+                GUILayout.BeginArea(new Rect(0, 0, UMath.Width(_rect), titleHeight), _skin.TitleBar);
                 DrawTitleBar();
                 GUILayout.EndArea();
 
                 if (Event.current.type == EventType.Repaint)
                 {
-                    _skin.Fill(new Rect(1, titleHeight - 1, _rect.width - 2, 1), Skin.Divider);
-                    _skin.Fill(new Rect(sidebarWidth, titleHeight, 1, _rect.height - titleHeight - U(10)), Skin.Divider);
+                    _skin.Fill(new Rect(1, titleHeight - 1, UMath.Width(_rect) - 2, 1), Skin.Divider);
+                    _skin.Fill(new Rect(sidebarWidth, titleHeight, 1, UMath.Height(_rect) - titleHeight - U(10)), Skin.Divider);
                 }
 
-                GUILayout.BeginArea(new Rect(0, titleHeight, sidebarWidth, _rect.height - titleHeight - U(6)), _skin.Sidebar);
+                GUILayout.BeginArea(new Rect(0, titleHeight, sidebarWidth, UMath.Height(_rect) - titleHeight - U(6)), _skin.Sidebar);
                 DrawSidebar();
                 GUILayout.EndArea();
 
-                Rect content = new Rect(sidebarWidth + 1, titleHeight, _rect.width - sidebarWidth - 1, _rect.height - titleHeight - statusHeight);
+                Rect content = new Rect(sidebarWidth + 1, titleHeight, UMath.Width(_rect) - sidebarWidth - 1, UMath.Height(_rect) - titleHeight - statusHeight);
                 float padX = U(24);
-                _rowWidth = content.width - padX - U(16) - U(12);
-                _valueWidth = Mathf.Clamp(_rowWidth * 0.36f, U(220), U(400));
+                _rowWidth = UMath.Width(content) - padX - U(16) - U(12);
+                _valueWidth = UMath.Clamp(_rowWidth * 0.36f, U(220), U(400));
                 UpdateStockGeometry();
 
-                GUILayout.BeginArea(new Rect(content.x + padX, content.y + U(16), content.width - padX - U(10), content.height - U(16)));
+                GUILayout.BeginArea(new Rect(UMath.X(content) + padX, UMath.Y(content) + U(16), UMath.Width(content) - padX - U(10), UMath.Height(content) - U(16)));
                 DrawContent();
                 GUILayout.EndArea();
 
-                GUILayout.BeginArea(new Rect(content.x, _rect.height - statusHeight, content.width, statusHeight));
+                GUILayout.BeginArea(new Rect(UMath.X(content), UMath.Height(_rect) - statusHeight, UMath.Width(content), statusHeight));
                 DrawStatusBar();
                 GUILayout.EndArea();
 
@@ -483,13 +492,13 @@ namespace BetterBepInEx
                     DrawTooltip();
                 }
 
-                GUI.DragWindow(new Rect(0, 0, _rect.width - U(220), titleHeight));
+                GUI.DragWindow(new Rect(0, 0, UMath.Width(_rect) - U(220), titleHeight));
             }
-            catch (ExitGUIException)
+            catch (Exception exitGui) when (Il2CppErrors.IsExitGui(exitGui))
             {
                 throw;
             }
-            catch (ArgumentException)
+            catch (Exception argument) when (Il2CppErrors.IsArgument(argument))
             {
                 // GUILayout's "Getting control N's position in a group with only N controls"
                 // when a list changes between Layout and Repaint, which happens on the frame a
@@ -504,8 +513,8 @@ namespace BetterBepInEx
 
         private void UpdateStockGeometry()
         {
-            Vector2 columns = new Vector2(_rowWidth - _valueWidth, _valueWidth);
-            if (_rect != _lastStockRect || columns != _lastStockColumns)
+            Vector2 columns = new Vector2 { x = _rowWidth - _valueWidth, y = _valueWidth };
+            if (UMath.Neq(_rect, _lastStockRect) || UMath.Neq(columns, _lastStockColumns))
             {
                 _lastStockRect = _rect;
                 _lastStockColumns = columns;
@@ -620,24 +629,24 @@ namespace BetterBepInEx
         {
             _fieldContent.text = text;
             Rect field = GUILayoutUtility.GetRect(_fieldContent, style, options);
-            Rect clear = new Rect(field.xMax - field.height, field.y, field.height, field.height);
+            Rect clear = new Rect(UMath.XMax(field) - UMath.Height(field), UMath.Y(field), UMath.Height(field), UMath.Height(field));
             // Before the field, so the click reaches it first; drawn after it, so it shows on top.
             // A zero rect while empty: the button is always called, so the controls never change.
-            cleared = GUI.Button(text.Length > 0 ? clear : Rect.zero, GUIContent.none, GUIStyle.none) && text.Length > 0;
+            cleared = GUI.Button(text.Length > 0 ? clear : UMath.RectZero, GUIContent.none, GUIStyle.none) && text.Length > 0;
             GUI.SetNextControlName(control);
             string typed = GUI.TextField(field, text, style);
             if (Event.current.type == EventType.Repaint)
             {
-                float icon = Mathf.Min(U(16), field.height - U(8));
-                _skin.Fill(new Rect(field.x + style.padding.left - icon - U(8), field.y + (field.height - icon) / 2f, icon, icon), Skin.MutedColor, _skin.SearchIcon);
+                float icon = UMath.Min(U(16), UMath.Height(field) - U(8));
+                _skin.Fill(new Rect(UMath.X(field) + style.padding.left - icon - U(8), UMath.Y(field) + (UMath.Height(field) - icon) / 2f, icon, icon), Skin.MutedColor, _skin.SearchIcon);
                 if (text.Length == 0 && _focusedName != control)
                 {
-                    _skin.Muted.Draw(new Rect(field.x + style.padding.left - U(2), field.y, field.width - style.padding.left, field.height),
+                    _skin.Muted.Draw(new Rect(UMath.X(field) + style.padding.left - U(2), UMath.Y(field), UMath.Width(field) - style.padding.left, UMath.Height(field)),
                         hint, false, false, false, false);
                 }
                 else if (text.Length > 0)
                 {
-                    _skin.ClearGlyph.Draw(clear, ClearLabel, clear.Contains(Event.current.mousePosition), false, false, false);
+                    _skin.ClearGlyph.Draw(clear, ClearLabel, UMath.Contains(clear, Event.current.mousePosition), false, false, false);
                 }
             }
             return cleared ? string.Empty : typed;
@@ -660,8 +669,8 @@ namespace BetterBepInEx
             {
                 float h = U(24);
                 float w = U(40);
-                Rect pill = new Rect(r.xMax - U(12) - w, r.y + Mathf.Round((r.height - h) / 2f), w, h);
-                DrawPill(pill, on, AdvancedLabel, r.Contains(Event.current.mousePosition));
+                Rect pill = new Rect(UMath.XMax(r) - U(12) - w, UMath.Y(r) + UMath.Round((UMath.Height(r) - h) / 2f), w, h);
+                DrawPill(pill, on, AdvancedLabel, UMath.Contains(r, Event.current.mousePosition));
             }
         }
 
@@ -810,7 +819,7 @@ namespace BetterBepInEx
 
             Vector2 scroll = _sidebarScroll;
             _sidebarScroll = GUILayout.BeginScrollView(_sidebarScroll, false, false, GUIStyle.none, GUI.skin.verticalScrollbar, GUIStyle.none);
-            if (_sidebarScroll != scroll)
+            if (UMath.Neq(_sidebarScroll, scroll))
             {
                 _listMovedAt = Time.realtimeSinceStartup;
             }
@@ -854,7 +863,7 @@ namespace BetterBepInEx
             GUILayout.Space(0f);
             if (type == EventType.Repaint)
             {
-                _sideListTop = GUILayoutUtility.GetLastRect().y;
+                _sideListTop = UMath.Y(GUILayoutUtility.GetLastRect());
             }
             if (type == EventType.Layout)
             {
@@ -886,7 +895,7 @@ namespace BetterBepInEx
             GUILayout.EndScrollView();
             if (type == EventType.Repaint)
             {
-                _sideViewHeight = GUILayoutUtility.GetLastRect().height;
+                _sideViewHeight = UMath.Height(GUILayoutUtility.GetLastRect());
             }
         }
 
@@ -991,7 +1000,7 @@ namespace BetterBepInEx
         private bool SidebarButton(GUIContent label, bool selected, int count, GUIStyle badgeStyle, bool dimmed, bool own = false)
         {
             Rect slot = GUILayoutUtility.GetRect(1f, SideItemStep, GUIStyle.none, Expand);
-            Rect r = new Rect(slot.x, slot.y, slot.width, _sideItemHeight);
+            Rect r = new Rect(UMath.X(slot), UMath.Y(slot), UMath.Width(slot), _sideItemHeight);
             if (selected && Event.current.type == EventType.Repaint)
             {
                 _skin.SidebarSelected.Draw(r, false, false, false, false);
@@ -1002,7 +1011,7 @@ namespace BetterBepInEx
             {
                 return clicked;
             }
-            bool hover = !ListMoving && r.Contains(Event.current.mousePosition);
+            bool hover = !ListMoving && UMath.Contains(r, Event.current.mousePosition);
             if (hover && !selected)
             {
                 // Drawn here rather than by the button, so it waits while the list scrolls.
@@ -1010,8 +1019,8 @@ namespace BetterBepInEx
             }
             if (selected)
             {
-                float barHeight = r.height - U(14);
-                _skin.Fill(new Rect(r.x + U(3), r.y + (r.height - barHeight) / 2f, U(3), barHeight), Skin.Accent);
+                float barHeight = UMath.Height(r) - U(14);
+                _skin.Fill(new Rect(UMath.X(r) + U(3), UMath.Y(r) + (UMath.Height(r) - barHeight) / 2f, U(3), barHeight), Skin.Accent);
             }
             float badgeWidth = 0f;
             if (count > 0 && badgeStyle != null)
@@ -1019,9 +1028,9 @@ namespace BetterBepInEx
                 GUIContent badge = CountLabel(count);
                 Vector2 size = badgeStyle.CalcSize(badge);
                 badgeWidth = size.x + U(8);
-                badgeStyle.Draw(new Rect(r.xMax - size.x - U(8), r.y + (r.height - size.y) / 2f, size.x, size.y), badge, false, false, false, false);
+                badgeStyle.Draw(new Rect(UMath.XMax(r) - size.x - U(8), UMath.Y(r) + (UMath.Height(r) - size.y) / 2f, size.x, size.y), badge, false, false, false, false);
             }
-            Rect text = new Rect(r.x, r.y, r.width - badgeWidth, r.height);
+            Rect text = new Rect(UMath.X(r), UMath.Y(r), UMath.Width(r) - badgeWidth, UMath.Height(r));
             GUIStyle textStyle = own ? _skin.SidebarTextOwn : selected ? _skin.SidebarTextActive : dimmed ? _skin.SidebarTextHidden : _skin.SidebarText;
             textStyle.Draw(text, label, hover, false, false, false);
             return clicked;
@@ -1095,10 +1104,10 @@ namespace BetterBepInEx
             GUILayout.BeginHorizontal();
             if (_status != null && Time.realtimeSinceStartup - _statusTime < 8f)
             {
-                Color old = _skin.Status.normal.textColor;
+                // SPT 5: GUIStyleState.textColor's getter is an icall the loader can't resolve; restore the known colour instead.
                 _skin.Status.normal.textColor = _statusIsError ? Skin.Danger : Skin.Accent;
                 GUILayout.Label(_status, _skin.Status);
-                _skin.Status.normal.textColor = old;
+                _skin.Status.normal.textColor = Skin.MutedColor;
             }
             GUILayout.FlexibleSpace();
             GUILayout.Label(CountedLabel("mods  ", _model.Pages.Count, 2), _skin.Status, NoExpand);
@@ -1115,7 +1124,7 @@ namespace BetterBepInEx
             _statusTime = Time.realtimeSinceStartup;
         }
 
-        private Rect GripRect => new Rect(_rect.xMax - U(18), _rect.yMax - U(18), U(18), U(18));
+        private Rect GripRect => new Rect(UMath.XMax(_rect) - U(18), UMath.YMax(_rect) - U(18), U(18), U(18));
 
         private void DrawGrip()
         {
@@ -1126,8 +1135,8 @@ namespace BetterBepInEx
             // Six dots in a triangle against the bottom-right corner, in window coordinates.
             float size = U(2);
             float step = U(4);
-            float right = _rect.width - U(7);
-            float bottom = _rect.height - U(7);
+            float right = UMath.Width(_rect) - U(7);
+            float bottom = UMath.Height(_rect) - U(7);
             for (int col = 0; col < 3; col++)
             {
                 for (int row = 0; row < 3 - col; row++)
@@ -1168,13 +1177,13 @@ namespace BetterBepInEx
                 return;
             }
             GUIContent content = Cached(tip);
-            float width = Mathf.Min(U(420), _rect.width - U(20));
+            float width = UMath.Min(U(420), UMath.Width(_rect) - U(20));
             float textWidth = _skin.Tooltip.CalcSize(content).x;
-            width = Mathf.Min(width, textWidth);
+            width = UMath.Min(width, textWidth);
             float height = _skin.Tooltip.CalcHeight(content, width);
             Vector2 m = Event.current.mousePosition;
-            float x = Mathf.Min(m.x + U(14), _rect.width - width - U(6));
-            float y = m.y + U(22) + height > _rect.height ? m.y - height - U(8) : m.y + U(22);
+            float x = UMath.Min(m.x + U(14), UMath.Width(_rect) - width - U(6));
+            float y = m.y + U(22) + height > UMath.Height(_rect) ? m.y - height - U(8) : m.y + U(22);
             _skin.Tooltip.Draw(new Rect(x, y, width, height), content, false, false, false, false);
         }
 
@@ -1187,13 +1196,13 @@ namespace BetterBepInEx
         /// </summary>
         private void EnsureRect()
         {
-            Vector2 screen = new Vector2(Screen.width, Screen.height);
+            Vector2 screen = new Vector2 { x = Screen.width, y = Screen.height };
             if (!_rectLoaded)
             {
                 _rectLoaded = true;
                 if (TryParseRect(_plugin.WindowRect.Value, out Rect fraction))
                 {
-                    _rect = new Rect(fraction.x * screen.x, fraction.y * screen.y, fraction.width * screen.x, fraction.height * screen.y);
+                    _rect = new Rect(UMath.X(fraction) * screen.x, UMath.Y(fraction) * screen.y, UMath.Width(fraction) * screen.x, UMath.Height(fraction) * screen.y);
                 }
                 else
                 {
@@ -1201,11 +1210,11 @@ namespace BetterBepInEx
                 }
                 _rectScreen = screen;
             }
-            else if (screen != _rectScreen && _rectScreen.x > 0f && _rectScreen.y > 0f)
+            else if (UMath.Neq(screen, _rectScreen) && _rectScreen.x > 0f && _rectScreen.y > 0f)
             {
                 float sx = screen.x / _rectScreen.x;
                 float sy = screen.y / _rectScreen.y;
-                _rect = new Rect(_rect.x * sx, _rect.y * sy, _rect.width * sx, _rect.height * sy);
+                _rect = new Rect(UMath.X(_rect) * sx, UMath.Y(_rect) * sy, UMath.Width(_rect) * sx, UMath.Height(_rect) * sy);
                 _rectScreen = screen;
                 ResetVirtualization();
             }
@@ -1219,19 +1228,19 @@ namespace BetterBepInEx
         /// </summary>
         private Rect DefaultRect()
         {
-            float w = Mathf.Min(Screen.width * 0.9f, U(1160));
+            float w = UMath.Min(Screen.width * 0.9f, U(1160));
             float h = Screen.height * 0.84f;
             return new Rect((Screen.width - w) / 2f, (Screen.height - h) / 2f, w, h);
         }
 
         private void ClampRect()
         {
-            float minW = Mathf.Min(Screen.width, U(760));
-            float minH = Mathf.Min(Screen.height, U(440));
-            _rect.width = Mathf.Clamp(_rect.width, minW, Screen.width);
-            _rect.height = Mathf.Clamp(_rect.height, minH, Screen.height);
-            _rect.x = Mathf.Clamp(_rect.x, 0f, Screen.width - _rect.width);
-            _rect.y = Mathf.Clamp(_rect.y, 0f, Screen.height - _rect.height);
+            float minW = UMath.Min(Screen.width, U(760));
+            float minH = UMath.Min(Screen.height, U(440));
+            _rect.width = UMath.Clamp(UMath.Width(_rect), minW, Screen.width);
+            _rect.height = UMath.Clamp(UMath.Height(_rect), minH, Screen.height);
+            _rect.x = UMath.Clamp(UMath.X(_rect), 0f, Screen.width - UMath.Width(_rect));
+            _rect.y = UMath.Clamp(UMath.Y(_rect), 0f, Screen.height - UMath.Height(_rect));
         }
 
         private void SaveRect()
@@ -1239,7 +1248,7 @@ namespace BetterBepInEx
             if (_rectLoaded && Screen.width > 0 && Screen.height > 0)
             {
                 _plugin.WindowRect.Value = string.Format(CultureInfo.InvariantCulture, "{0:0.####},{1:0.####},{2:0.####},{3:0.####}",
-                    _rect.x / Screen.width, _rect.y / Screen.height, _rect.width / Screen.width, _rect.height / Screen.height);
+                    UMath.X(_rect) / Screen.width, UMath.Y(_rect) / Screen.height, UMath.Width(_rect) / Screen.width, UMath.Height(_rect) / Screen.height);
             }
         }
 
@@ -1278,14 +1287,14 @@ namespace BetterBepInEx
         {
             switch (e.type)
             {
-                case EventType.MouseDown when e.button == 0 && _popup == null && GripRect.Contains(e.mousePosition):
+                case EventType.MouseDown when e.button == 0 && _popup == null && UMath.Contains(GripRect, e.mousePosition):
                     _resizing = true;
                     _resizeStartMouse = e.mousePosition;
-                    _resizeStartSize = _rect.size;
+                    _resizeStartSize = UMath.Size(_rect);
                     e.Use();
                     break;
                 case EventType.MouseDrag when _resizing:
-                    Vector2 delta = e.mousePosition - _resizeStartMouse;
+                    Vector2 delta = UMath.Sub(e.mousePosition, _resizeStartMouse);
                     _rect.width = _resizeStartSize.x + delta.x;
                     _rect.height = _resizeStartSize.y + delta.y;
                     ClampRect();
@@ -1348,18 +1357,18 @@ namespace BetterBepInEx
 
         internal static string ShortcutText(object value)
         {
-            if (value is KeyboardShortcut shortcut)
+            if (Hotkeys.TryRead(value, out KeyCode mainKey, out KeyCode[] modifiers))
             {
-                if (shortcut.MainKey == KeyCode.None)
+                if (mainKey == KeyCode.None)
                 {
                     return "Not bound";
                 }
                 string text = string.Empty;
-                foreach (KeyCode modifier in shortcut.Modifiers)
+                foreach (KeyCode modifier in modifiers)
                 {
                     text += KeyName(modifier) + " + ";
                 }
-                return text + KeyName(shortcut.MainKey);
+                return text + KeyName(mainKey);
             }
             if (value is KeyCode key)
             {

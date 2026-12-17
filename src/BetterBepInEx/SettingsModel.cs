@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
@@ -11,6 +11,10 @@ using UnityEngine;
 
 namespace BetterBepInEx
 {
+    // The game's interop assemblies have global-namespace types with these names; an alias
+    // inside the namespace takes precedence over them.
+    using SearchQuery = BetterBepInEx.Core.SearchQuery;
+
     /// <summary>How a row's value is drawn. Decided once, when the list is built.</summary>
     internal enum RowKind
     {
@@ -96,13 +100,24 @@ namespace BetterBepInEx
 
         private string _defaultSerialized;
 
+        /// <summary>
+        /// The default this row shows, resets to and counts "changed" against. A mod can give the
+        /// menu its own default (ConfigurationManagerAttributes.DefaultValue or [DefaultValue]) that
+        /// differs from the one it bound the entry with, or is the wrong type (1 for a float). Using
+        /// the entry's default for one and the mod's for the others listed settings as changed while
+        /// offering to reset them to the value they already had.
+        /// </summary>
+        public object Default;
+
         public void InitDefault()
         {
-            if (Entry != null)
+            Default = EffectiveDefault(Setting, Entry);
+            _defaultSerialized = null;
+            if (Entry != null && Default != null && Entry.SettingType.IsInstanceOfType(Default))
             {
                 try
                 {
-                    _defaultSerialized = TomlTypeConverter.ConvertToString(Entry.DefaultValue, Entry.SettingType);
+                    _defaultSerialized = TomlTypeConverter.ConvertToString(Default, Entry.SettingType);
                 }
                 catch (Exception)
                 {
@@ -113,6 +128,37 @@ namespace BetterBepInEx
             RefreshChanged();
         }
 
+        /// <summary>The menu's default, converted to the setting's type; the entry's own if it cannot be.</summary>
+        internal static object EffectiveDefault(SettingEntryBase setting, ConfigEntryBase entry)
+        {
+            object def = setting.DefaultValue;
+            Type type = setting.SettingType;
+            if (def == null || type.IsInstanceOfType(def))
+            {
+                return def;
+            }
+            try
+            {
+                if (def is string s && TomlTypeConverter.CanConvert(type))
+                {
+                    return TomlTypeConverter.ConvertToValue(s, type);
+                }
+                if (type.IsEnum)
+                {
+                    return def is string name ? Enum.Parse(type, name, true) : Enum.ToObject(type, Convert.ToInt64(def));
+                }
+                if (def is IConvertible && (type.IsPrimitive || type == typeof(decimal)))
+                {
+                    return Convert.ChangeType(def, type, System.Globalization.CultureInfo.InvariantCulture);
+                }
+            }
+            catch (Exception)
+            {
+                // Falls through to the entry's own default.
+            }
+            return entry != null ? entry.DefaultValue : def;
+        }
+
         public void RefreshChanged()
         {
             if (IsMenuHotkey)
@@ -120,7 +166,7 @@ namespace BetterBepInEx
                 IsChanged = false;
                 return;
             }
-            object def = Setting.DefaultValue;
+            object def = Default;
             if (def == null && !Setting.SettingType.IsClass)
             {
                 IsChanged = false;
@@ -128,7 +174,10 @@ namespace BetterBepInEx
             }
             if (Entry != null && _defaultSerialized != null)
             {
-                IsChanged = Entry.GetSerializedValue() != _defaultSerialized;
+                // Text alone can differ for equal values: a keybind bound with
+                // new KeyboardShortcut(KeyCode.None) keeps KeyboardShortcut.Empty as its value
+                // (BepInEx skips setting an equal value), which writes "" while the default writes "None".
+                IsChanged = Entry.GetSerializedValue() != _defaultSerialized && !Equals(Setting.Get(), def);
             }
             else
             {
@@ -166,7 +215,7 @@ namespace BetterBepInEx
         /// <summary>The author as the mods list heads a group with it, made once.</summary>
         public string AuthorUpper => _authorUpper ?? (_authorUpper = Author?.ToUpperInvariant());
         public string Website;
-        public BaseUnityPlugin Plugin;
+        public PluginInfo Plugin;
         public readonly List<Section> Sections = new List<Section>();
         public readonly List<Row> Rows = new List<Row>();
         public int ChangedCount;
@@ -240,7 +289,7 @@ namespace BetterBepInEx
         /// <summary>Pages that only "Show hidden" lists.</summary>
         public int HiddenPageCount;
 
-        public void Build(IEnumerable<SettingEntryBase> settings, IEnumerable<SettingEntryBase> extra, IEnumerable<BaseUnityPlugin> withoutSettings)
+        public void Build(IEnumerable<SettingEntryBase> settings, IEnumerable<SettingEntryBase> extra, IEnumerable<PluginInfo> withoutSettings)
         {
             Pages.Clear();
             PagesByGuid.Clear();
@@ -260,7 +309,7 @@ namespace BetterBepInEx
                 Page page = PageFor(setting.PluginInfo, setting.PluginInstance);
                 Row row = MakeRow(setting, page);
                 row.IsHidden = setting.Browsable == false
-                               || setting.PluginInstance != null && StockManager.IsHidden(setting.PluginInstance.GetType());
+                               || setting.PluginInstance?.Instance != null && StockManager.IsHidden(setting.PluginInstance.Instance.GetType());
                 if (extras.Contains(setting))
                 {
                     // The only extra row is the stock menu's own hotkey; see Row.IsMenuHotkey.
@@ -311,11 +360,11 @@ namespace BetterBepInEx
                 }
             }
 
-            foreach (BaseUnityPlugin plugin in withoutSettings)
+            foreach (PluginInfo plugin in withoutSettings)
             {
-                if (plugin != null && plugin.Info != null && plugin.Info.Metadata != null)
+                if (plugin != null && plugin.Metadata != null)
                 {
-                    PageFor(plugin.Info.Metadata, plugin).HasNoSettings = true;
+                    PageFor(plugin.Metadata, plugin).HasNoSettings = true;
                 }
             }
 
@@ -335,7 +384,7 @@ namespace BetterBepInEx
             _keybindsDirty = true;
         }
 
-        private Page PageFor(BepInPlugin info, BaseUnityPlugin plugin)
+        private Page PageFor(BepInPlugin info, PluginInfo plugin)
         {
             if (PagesByGuid.TryGetValue(info.GUID, out Page page))
             {
@@ -400,7 +449,7 @@ namespace BetterBepInEx
             {
                 return RowKind.Bool;
             }
-            if (type == typeof(KeyboardShortcut))
+            if (Hotkeys.IsShortcutType(type))
             {
                 return RowKind.Shortcut;
             }
@@ -516,9 +565,9 @@ namespace BetterBepInEx
         /// <summary>Per DLL path, so the version info is read once per session and not on every open.</summary>
         private static readonly Dictionary<string, string> WebsiteCache = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
 
-        private static string WebsiteOf(BaseUnityPlugin plugin)
+        private static string WebsiteOf(PluginInfo plugin)
         {
-            string location = plugin == null || plugin.Info == null ? null : plugin.Info.Location;
+            string location = plugin?.Location;
             if (string.IsNullOrEmpty(location))
             {
                 return null;
@@ -713,19 +762,19 @@ namespace BetterBepInEx
                     continue;
                 }
                 if (row.Kind != RowKind.Shortcut && row.Kind != RowKind.KeyCode
-                    && row.Setting.SettingType != typeof(KeyboardShortcut) && row.Setting.SettingType != typeof(KeyCode))
+                    && !Hotkeys.IsShortcutType(row.Setting.SettingType) && row.Setting.SettingType != typeof(KeyCode))
                 {
                     continue;
                 }
                 KeybindRows.Add(row);
                 object value = row.Setting.Get();
-                if (value is KeyboardShortcut shortcut)
+                if (Hotkeys.TryRead(value, out KeyCode mainKey, out KeyCode[] modifiers))
                 {
                     bindings.Add(new HotkeyConflicts.Binding<Row>
                     {
                         Owner = row,
-                        MainKey = (int)shortcut.MainKey,
-                        Modifiers = shortcut.Modifiers.Select(k => (int)k).ToArray(),
+                        MainKey = (int)mainKey,
+                        Modifiers = modifiers.Select(k => (int)k).ToArray(),
                     });
                 }
                 else if (value is KeyCode key)
@@ -758,7 +807,7 @@ namespace BetterBepInEx
             }
             catch (Exception e)
             {
-                BetterBepInExPlugin.Log.LogWarning("Could not set " + row.Page.DisplayName + " / " + row.Name.text + ": " + e.Message);
+                BetterBepInExPlugin.Logger.LogWarning("Could not set " + row.Page.DisplayName + " / " + row.Name.text + ": " + e.Message);
             }
             if (row.Entry == null)
             {

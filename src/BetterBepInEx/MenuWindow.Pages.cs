@@ -1,10 +1,14 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using BetterBepInEx.Core;
 using UnityEngine;
 
 namespace BetterBepInEx
 {
+    // The game's interop assemblies have global-namespace types with these names; an alias
+    // inside the namespace takes precedence over them.
+    using SearchQuery = BetterBepInEx.Core.SearchQuery;
+
     /// <summary>The filter chips above a list of settings.</summary>
     internal enum RowFilter
     {
@@ -254,7 +258,7 @@ namespace BetterBepInEx
         {
             if (!shown)
             {
-                GUI.Button(Rect.zero, GUIContent.none, GUIStyle.none);
+                GUI.Button(UMath.RectZero, GUIContent.none, GUIStyle.none);
                 return false;
             }
             return GUI.Button(GUILayoutUtility.GetRect(label, style, NoExpand), label, style);
@@ -287,7 +291,7 @@ namespace BetterBepInEx
             // The list's row width, not the whole area: the box then ends where the rows do, clear of the scrollbar.
             float room = _rowWidth - chips - U(6) - _skin.SidebarFilter.margin.horizontal;
             _modSearchWraps = room < U(170);
-            _modSearchWidth = Mathf.Round(_modSearchWraps ? Mathf.Min(_rowWidth, U(320)) : Mathf.Min(room, U(280)));
+            _modSearchWidth = UMath.Round(_modSearchWraps ? UMath.Min(_rowWidth, U(320)) : UMath.Min(room, U(280)));
         }
 
         private void DrawModSearch()
@@ -643,7 +647,7 @@ namespace BetterBepInEx
         {
             // What a row's height depends on. Show hidden and search change which rows are listed,
             // not how tall they are.
-            int width = Mathf.RoundToInt(_rowWidth);
+            int width = UMath.RoundToInt(_rowWidth);
             int flags = _plugin.ShowDescriptions.Value ? 1 : 0;
             if (width != _listWidth || flags != _listFlags)
             {
@@ -658,7 +662,7 @@ namespace BetterBepInEx
             if (sameList && (_filter != _listFilter || newRowQuery) || key == PageSearch && !ReferenceEquals(_query, _listQuery))
             {
                 // The same list filtered or searched differently, or a new search: start from the top.
-                pos = Vector2.zero;
+                pos = UMath.Vector2Zero;
             }
             if (!sameList || _filter != _listFilter || newRowQuery || !ReferenceEquals(_query, _listQuery))
             {
@@ -677,8 +681,8 @@ namespace BetterBepInEx
                 _blocksChanged = false;
                 _heightsChanged = false;
                 GUIStyle desc = _skin.Description;
-                float charWidth = Mathf.Max(4f, (desc.fontSize > 0 ? desc.fontSize : U(13)) * 0.5f);
-                _descCharsPerLine = Mathf.Max(10f, (_rowWidth - _valueWidth - U(60)) / charWidth);
+                float charWidth = UMath.Max(4f, (desc.fontSize > 0 ? desc.fontSize : U(13)) * 0.5f);
+                _descCharsPerLine = UMath.Max(10f, (_rowWidth - _valueWidth - U(60)) / charWidth);
 
                 _virtual.Clear();
                 int anchor = -1;
@@ -700,13 +704,13 @@ namespace BetterBepInEx
                 }
             }
 
-            float view = _listViewHeight > 0f ? _listViewHeight : _rect.height;
-            _listMaxScroll = Mathf.Max(0f, _virtual.Total + U(32) - view);
-            pos.y = Mathf.Clamp(pos.y, 0f, _listMaxScroll);
-            _wheelTarget = Mathf.Clamp(_wheelTarget, 0f, _listMaxScroll);
+            float view = _listViewHeight > 0f ? _listViewHeight : UMath.Height(_rect);
+            _listMaxScroll = UMath.Max(0f, _virtual.Total + U(32) - view);
+            pos.y = UMath.Clamp(pos.y, 0f, _listMaxScroll);
+            _wheelTarget = UMath.Clamp(_wheelTarget, 0f, _listMaxScroll);
             _scroll[key] = pos;
 
-            _virtual.Arrange(pos.y, view, Mathf.Max(U(160), view * 0.25f), view, U(36), 8);
+            _virtual.Arrange(pos.y, view, UMath.Max(U(160), view * 0.25f), view, U(36), 8);
             _topSpace = _virtual.TopSpace;
             _bottomSpace = _virtual.BottomSpace;
             _knownRun = _virtual.First;
@@ -739,7 +743,7 @@ namespace BetterBepInEx
             }
             if (_plugin.ShowDescriptions.Value && b.Row.Description != null)
             {
-                h += _skin.Description.lineHeight * Mathf.Ceil(b.Row.Description.Length / _descCharsPerLine) + U(4);
+                h += _skin.Description.lineHeight * UMath.Ceil(b.Row.Description.Length / _descCharsPerLine) + U(4);
             }
             return h;
         }
@@ -784,9 +788,9 @@ namespace BetterBepInEx
             _scroll.TryGetValue(key, out Vector2 pos);
 
             // The wheel eases towards where it points rather than jumping a notch at a time.
-            if (type == EventType.ScrollWheel && e.delta.y != 0f && _listViewRect.Contains(e.mousePosition))
+            if (type == EventType.ScrollWheel && e.delta.y != 0f && UMath.Contains(_listViewRect, e.mousePosition))
             {
-                _wheelTarget = Mathf.Clamp((_wheeling ? _wheelTarget : pos.y) + e.delta.y * U(20), 0f, _listMaxScroll);
+                _wheelTarget = UMath.Clamp((_wheeling ? _wheelTarget : pos.y) + e.delta.y * U(20), 0f, _listMaxScroll);
                 _wheeling = true;
                 _listMovedAt = Time.realtimeSinceStartup;
                 e.Use();
@@ -810,7 +814,7 @@ namespace BetterBepInEx
             if (type == EventType.Repaint)
             {
                 _listViewRect = GUILayoutUtility.GetLastRect();
-                _listViewHeight = _listViewRect.height;
+                _listViewHeight = UMath.Height(_listViewRect);
             }
 
             if (_virtual.Offscreen.Count > 0)
@@ -830,14 +834,14 @@ namespace BetterBepInEx
             {
                 if (_wheeling)
                 {
-                    float step = 1f - Mathf.Exp(-Mathf.Min(Time.unscaledDeltaTime, 0.1f) * 16f);
-                    pos.y = Mathf.Abs(_wheelTarget - pos.y) < 0.5f ? _wheelTarget : pos.y + (_wheelTarget - pos.y) * step;
+                    float step = 1f - UMath.Exp(-UMath.Min(Time.unscaledDeltaTime, 0.1f) * 16f);
+                    pos.y = UMath.Abs(_wheelTarget - pos.y) < 0.5f ? _wheelTarget : pos.y + (_wheelTarget - pos.y) * step;
                     _wheeling = pos.y != _wheelTarget;
                     _listMovedAt = Time.realtimeSinceStartup;
                 }
                 RememberAnchor(pos.y);
             }
-            else if (type != EventType.Layout && shown != pos)
+            else if (type != EventType.Layout && UMath.Neq(shown, pos))
             {
                 // Dragged the scrollbar: that wins over the wheel, and over the remembered row.
                 pos = shown;
@@ -883,13 +887,13 @@ namespace BetterBepInEx
             if (Event.current.type == EventType.Repaint)
             {
                 Rect r = GUILayoutUtility.GetLastRect();
-                if (!_virtual.Known(i) || r.height != _virtual.Height(i))
+                if (!_virtual.Known(i) || UMath.Height(r) != _virtual.Height(i))
                 {
-                    StoreHeight(b, r.height);
+                    StoreHeight(b, UMath.Height(r));
                 }
                 if (!offscreen)
                 {
-                    _virtual.Shown(i, r.y, r.height);
+                    _virtual.Shown(i, UMath.Y(r), UMath.Height(r));
                 }
             }
         }
@@ -945,7 +949,7 @@ namespace BetterBepInEx
                 {
                     if (row.IsChanged && row.CanReset)
                     {
-                        _model.Write(row, row.Setting.DefaultValue);
+                        _model.Write(row, row.Default);
                         n++;
                     }
                 }
@@ -975,12 +979,12 @@ namespace BetterBepInEx
         {
             GUILayout.BeginHorizontal(CardStyle(first, last));
             bool repaint = Event.current.type == EventType.Repaint && !offscreen;
-            if (repaint && known.width > 0f && !ListMoving && known.Contains(Event.current.mousePosition))
+            if (repaint && UMath.Width(known) > 0f && !ListMoving && UMath.Contains(known, Event.current.mousePosition))
             {
                 // The hover goes under the row's text, so it needs the rect before the row is
                 // laid out. Rows only light up once the list stops: a list scrolling under a
                 // still cursor would flicker every row it passes.
-                _skin.RowHover.Draw(new Rect(known.x + U(3), known.y + U(3), known.width - U(6), known.height - U(6)), false, false, false, false);
+                _skin.RowHover.Draw(new Rect(UMath.X(known) + U(3), UMath.Y(known) + U(3), UMath.Width(known) - U(6), UMath.Height(known) - U(6)), false, false, false, false);
             }
 
             GUILayout.BeginVertical();
@@ -1002,7 +1006,7 @@ namespace BetterBepInEx
                 if (GUILayout.Button(row.ResetLabel, _skin.LinkButton, NoExpand))
                 {
                     CommitEdit();
-                    _model.Write(row, row.Setting.DefaultValue);
+                    _model.Write(row, row.Default);
                 }
             }
             GUILayout.EndHorizontal();
@@ -1027,14 +1031,14 @@ namespace BetterBepInEx
                 {
                     DrawValue(row);
                 }
-                catch (ExitGUIException)
+                catch (Exception exitGui) when (Il2CppErrors.IsExitGui(exitGui))
                 {
                     throw;
                 }
-                catch (Exception e) when (!(e is ArgumentException))
+                catch (Exception e) when (!Il2CppErrors.IsArgument(e))
                 {
                     _failedRows.Add(row);
-                    BetterBepInExPlugin.Log.LogError("Failed to draw " + row.Page.DisplayName + " / " + row.Name.text + ": " + e);
+                    BetterBepInExPlugin.Logger.LogError("Failed to draw " + row.Page.DisplayName + " / " + row.Name.text + ": " + e);
                 }
             }
             GUI.enabled = enabled;
@@ -1048,13 +1052,13 @@ namespace BetterBepInEx
                 Rect r = GUILayoutUtility.GetLastRect();
                 if (!first)
                 {
-                    _skin.Fill(new Rect(r.x + U(16), r.y, r.width - U(32), 1), Skin.Divider);
+                    _skin.Fill(new Rect(UMath.X(r) + U(16), UMath.Y(r), UMath.Width(r) - U(32), 1), Skin.Divider);
                 }
                 bool conflict = _model.Conflicts.ContainsKey(row);
                 if (row.IsChanged || conflict)
                 {
-                    float h = Mathf.Max(U(16), r.height - U(28));
-                    _skin.Fill(new Rect(r.x + U(5), r.y + (r.height - h) / 2f, U(3), h), conflict ? Skin.Danger : Skin.Accent);
+                    float h = UMath.Max(U(16), UMath.Height(r) - U(28));
+                    _skin.Fill(new Rect(UMath.X(r) + U(5), UMath.Y(r) + (UMath.Height(r) - h) / 2f, U(3), h), conflict ? Skin.Danger : Skin.Accent);
                 }
             }
         }
@@ -1102,7 +1106,7 @@ namespace BetterBepInEx
 
         private static string DefaultText(Row row)
         {
-            object def = row.Setting.DefaultValue;
+            object def = row.Default;
             switch (row.Kind)
             {
                 case RowKind.Shortcut:

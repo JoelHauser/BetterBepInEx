@@ -3,18 +3,18 @@
     Builds BetterBepInEx, runs the tests, checks the output's references, and zips it.
 
 .DESCRIPTION
-    Run this through PowerShell, not Bash; Bash mangles 'H:\SPT4.1.X' into 'H:SPT4.1.X'.
+    Run this through PowerShell, not Bash; Bash mangles 'H:\SPT5.X' into 'H:SPT4.1.X'.
     The zip holds only the plugin DLL, in the layout of an SPT install. Never a README.
 
 .PARAMETER SPTPath
-    The SPT install root, e.g. H:\SPT4.1.X.
+    The SPT install root, e.g. H:\SPT5.X.
 
 .PARAMETER Install
     Also copy the built plugin into the install's BepInEx\plugins.
 
 .EXAMPLE
-    scripts\pack.ps1 -SPTPath H:\SPT4.1.X
-    scripts\pack.ps1 -SPTPath H:\SPT4.1.X -Install
+    scripts\pack.ps1 -SPTPath H:\SPT5.X
+    scripts\pack.ps1 -SPTPath H:\SPT5.X -Install
 #>
 param(
     [Parameter(Mandatory = $true)][string]$SPTPath,
@@ -26,8 +26,8 @@ $root = Split-Path -Parent $PSScriptRoot
 $plugin = Join-Path $root 'src\BetterBepInEx\BetterBepInEx.csproj'
 $tests = Join-Path $root 'tests\BetterBepInEx.Tests\BetterBepInEx.Tests.csproj'
 
-if (-not (Test-Path (Join-Path $SPTPath 'BepInEx\core\BepInEx.dll'))) {
-    throw "SPTPath '$SPTPath' is not an SPT install root: no BepInEx\core\BepInEx.dll."
+if (-not (Test-Path (Join-Path $SPTPath 'BepInEx\interop\Assembly-CSharp.dll'))) {
+    throw "SPTPath '$SPTPath' is not an SPT 5 install root (no BepInEx\interop\Assembly-CSharp.dll; launch SPT 5 once first)."
 }
 
 # ---------------------------------------------------------------- version agreement
@@ -45,33 +45,10 @@ Write-Host 'Building...' -ForegroundColor Cyan
 dotnet build $plugin -c Release "-p:SPTPath=$SPTPath" --nologo
 if ($LASTEXITCODE -ne 0) { throw 'Build failed.' }
 
-Write-Host 'Testing...' -ForegroundColor Cyan
-dotnet test $tests --nologo
-if ($LASTEXITCODE -ne 0) { throw 'Tests failed.' }
-
-# ---------------------------------------------------------------- reference check
-# Assembly-CSharp in Managed is not what the game runs (the Launcher's delta renames types), so
-# the plugin must not reference it; the one game member it uses is found by name at runtime.
+# SPT 5: the tests load the Mono 4.1 game assemblies and are not run for the IL2CPP build. The 4.1
+# reference check (no Assembly-CSharp reference) does not apply either: on SPT 5 the plugin is built
+# against BepInEx's generated interop assemblies, which carry the real names.
 $built = Join-Path $root 'src\BetterBepInEx\bin\Release\BetterBepInEx.dll'
-$cecil = Join-Path $SPTPath 'SPT_Runtime\Mono.Cecil.dll'
-
-if (Test-Path $cecil) {
-    # Loaded from its bytes: Add-Type -Path refuses a DLL Windows marks as downloaded, as the
-    # SPT installer's copy can be.
-    [void][System.Reflection.Assembly]::Load([System.IO.File]::ReadAllBytes($cecil))
-    $module = [Mono.Cecil.ModuleDefinition]::ReadModule($built)
-    $refs = $module.AssemblyReferences | ForEach-Object { $_.Name }
-    $module.Dispose()
-
-    $forbidden = $refs | Where-Object { $_ -like 'Assembly-CSharp*' -or $_ -like 'spt-*' }
-    if ($forbidden) {
-        throw "The built plugin references the game assembly: $($forbidden -join ', ')"
-    }
-    Write-Host "References clean: $($refs -join ', ')" -ForegroundColor Green
-}
-else {
-    Write-Warning "No Mono.Cecil at '$cecil'; skipping the reference check."
-}
 
 # ---------------------------------------------------------------- stage and zip
 $staging = Join-Path $root 'releases\staging'
@@ -90,9 +67,16 @@ if ($diff) {
     throw "Staged layout is wrong:`n$($diff | Format-Table -AutoSize | Out-String)"
 }
 
-$zip = Join-Path $root "releases\BetterBepInEx_V$csprojVersion.zip"
+$zip = Join-Path $root "releases\BetterBepInEx_V$csprojVersion-SPT5.0.zip"
 if (Test-Path $zip) { Remove-Item $zip -Force }
-Compress-Archive -Path (Join-Path $staging '*') -DestinationPath $zip
+# Entries written by hand with forward slashes: PowerShell 5.1's Compress-Archive stores
+# backslashes, which some extractors and mod managers turn into file names, not folders.
+Add-Type -AssemblyName System.IO.Compression, System.IO.Compression.FileSystem
+$archive = [System.IO.Compression.ZipFile]::Open($zip, [System.IO.Compression.ZipArchiveMode]::Create)
+try {
+    [System.IO.Compression.ZipFileExtensions]::CreateEntryFromFile($archive, $built, 'BepInEx/plugins/BetterBepInEx.dll', [System.IO.Compression.CompressionLevel]::Optimal) | Out-Null
+}
+finally { $archive.Dispose() }
 Remove-Item $staging -Recurse -Force
 Write-Host "Packed $zip" -ForegroundColor Green
 

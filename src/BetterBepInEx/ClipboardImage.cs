@@ -88,7 +88,7 @@ namespace BetterBepInEx
             }
             catch (Exception e)
             {
-                BetterBepInExPlugin.Log.LogWarning("Could not copy the screenshot to the clipboard: " + e.Message);
+                BetterBepInExPlugin.Logger.LogWarning("Could not copy the screenshot to the clipboard: " + e.Message);
                 return false;
             }
         }

@@ -1,8 +1,10 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
 using BepInEx;
+using SPTushonka.Reflection.Il2Cpp;
+using BepInEx.Unity.IL2CPP;
 using BepInEx.Configuration;
 using BepInEx.Logging;
 using ConfigurationManager;
@@ -24,17 +26,20 @@ namespace BetterBepInEx
     /// </summary>
     [BepInPlugin(PluginGuid, PluginName, PluginVersion)]
     [BepInDependency(StockCM.GUID)]
-    public class BetterBepInExPlugin : BaseUnityPlugin
+    public class BetterBepInExPlugin : BasePlugin
     {
+        /// <summary>Set when the plugin could not start: its runner then does nothing.</summary>
+        internal static bool Disabled;
+
         public const string PluginGuid = "com.mybutthasarash.betterbepinex";
         public const string PluginName = "BetterBepInEx";
 
         /// <summary>Must match the csproj's Version. Two places, and they have to agree.</summary>
-        public const string PluginVersion = "1.0.6";
+        public const string PluginVersion = "2.0.0";
 
         private const string GameFontHint = "Bender";
 
-        internal static ManualLogSource Log;
+        internal static ManualLogSource Logger;
         internal static BetterBepInExPlugin Instance;
 
         internal ConfigEntry<bool> UseNewMenu;
@@ -58,6 +63,7 @@ namespace BetterBepInEx
         internal ConfigEntry<bool> CompactRows;
         internal ConfigEntry<ModSort> SortMods;
         internal ConfigEntry<string> RecentMods;
+        internal ConfigEntry<bool> IgnoreF13;
 
         private StockManager _stock;
         private SettingsModel _model;
@@ -77,9 +83,26 @@ namespace BetterBepInEx
         /// <summary>True when this menu is drawing in place of the stock window.</summary>
         internal static bool Active => Instance != null && Instance._ready && Instance.UseNewMenu.Value;
 
-        private void Awake()
+        public override void Load()
         {
-            Log = Logger;
+            Logger = Log;
+
+            // BepInEx 6's config system has no Unity types (BepInEx 5's did), so ConfigEntry<Color>
+            // throws at Bind. Same text form as BepInEx 5: RRGGBBAA hex.
+            if (!TomlTypeConverter.CanConvert(typeof(Color)))
+            {
+                TomlTypeConverter.AddConverter(typeof(Color), new TypeConverter
+                {
+                    ConvertToString = (value, type) => ColorUtility.ToHtmlStringRGBA((Color)value),
+                    ConvertToObject = (text, type) =>
+                        ColorUtility.TryParseHtmlString("#" + text.Trim().TrimStart('#'), out Color color) ? color : UMath.ColorWhite,
+                });
+            }
+
+            // IL2CPP: BasePlugin is not a MonoBehaviour, so Unity callbacks run on an injected component.
+            Il2CppInjection.RegisterAll(typeof(BetterBepInExPlugin).Assembly, Log);
+            Instance = this;
+            AddComponent<BetterBepInExPluginRunner>();
             Instance = this;
 
             UseNewMenu = Config.Bind("General", "Use the new menu", true,
@@ -96,6 +119,10 @@ namespace BetterBepInEx
                 new AcceptableValueRange<float>(0.1f, 1f)));
             DimBackground = Config.Bind("General", "Dim the game behind the menu", true,
                 "Darken the screen behind the menu.");
+            IgnoreF13 = Config.Bind("General", "Ignore F13 when binding keys", true,
+                "Leave F13 out when you set a keybind. Overlays and tools such as NVIDIA FrameView, Steam or "
+                + "Discord can send fake F13 presses, which got bound instead of the key you pressed. Turn off "
+                + "if your keyboard has a real F13 key you want to bind.");
             ShowDescriptions = Config.Bind("General", "Show descriptions under settings", true,
                 "Print each setting's description under its name. Off shows it when you hover the name instead.");
             // The title bar's Show advanced button is this setting's only control; the model leaves
@@ -107,11 +134,11 @@ namespace BetterBepInEx
 
             Theme = Config.Bind("Look", "Theme", MenuTheme.Dark,
                 "The menu's colours. Black suits OLED screens; High contrast is easiest to read.");
-            AccentColor = Config.Bind("Look", "Accent color", new Color(0.839f, 0.718f, 0.431f, 1f),
+            AccentColor = Config.Bind("Look", "Accent color", new Color { r = 0.839f, g = 0.718f, b = 0.431f, a = 1f },
                 "The colour of switches, sliders, badges and the selected mod. EFT's tan by default.");
             // A soft lavender blue: calm on every theme, and apart from both the tan default accent
             // and the blues and cyans players pick for it.
-            HeaderColor = Config.Bind("Look", "Category header color", new Color(0.663f, 0.706f, 0.91f, 1f),
+            HeaderColor = Config.Bind("Look", "Category header color", new Color { r = 0.663f, g = 0.706f, b = 0.91f, a = 1f },
                 "The colour of the headings that divide a mod's settings into categories, so you can tell "
                 + "at a glance which category you are in.");
             TextSize = Config.Bind("Look", "Text size", 1f, new ConfigDescription(
@@ -177,10 +204,8 @@ namespace BetterBepInEx
             _harmony = new Harmony(PluginGuid);
             try
             {
-                _harmony.Patch(AccessTools.Method(typeof(StockCM), "OnGUI"),
-                    prefix: new HarmonyMethod(typeof(BetterBepInExPlugin), nameof(SkipStockWindow)) { priority = Priority.First });
-                _harmony.Patch(AccessTools.Method(typeof(StockCM), nameof(StockCM.BuildSettingList)),
-                    prefix: new HarmonyMethod(typeof(BetterBepInExPlugin), nameof(InsteadOfStockBuild)));
+                new SkipStockWindowPatch(AccessTools.Method(typeof(StockCM), "OnGUI")).Enable();
+                new InsteadOfStockBuildPatch(AccessTools.Method(typeof(StockCM), nameof(StockCM.BuildSettingList))).Enable();
             }
             catch (Exception e)
             {
@@ -190,7 +215,7 @@ namespace BetterBepInEx
             }
             InputBlocker.PatchEscape(_harmony, Logger);
 
-            _host = gameObject.AddComponent<MenuHost>();
+            _host = AddComponent<MenuHost>();
             _host.Menu = _menu;
             _host.enabled = false;
 
@@ -204,7 +229,7 @@ namespace BetterBepInEx
         /// frame), so their settings are bound. Indexing them here, behind the game's loading
         /// screen, is what makes the first F12 press instant.
         /// </summary>
-        private void Start()
+        internal void PluginStart()
         {
             if (!_ready)
             {
@@ -275,14 +300,14 @@ namespace BetterBepInEx
         {
             System.Diagnostics.Stopwatch watch = System.Diagnostics.Stopwatch.StartNew();
             long signature = _stock.Signature();
-            List<BaseUnityPlugin> withoutSettings = new List<BaseUnityPlugin>();
+            List<PluginInfo> withoutSettings = new List<PluginInfo>();
             List<SettingEntryBase> settings = _stock.CollectSettings(Logger, withoutSettings);
             // The stock menu hides its own settings, F12 included. Show its hotkey on this page,
             // where someone looking for how to change F12 will look.
             List<SettingEntryBase> extra = new List<SettingEntryBase>();
             if (_stock.Hotkey != null)
             {
-                extra.Add(_stock.Wrap(_stock.Hotkey, this));
+                extra.Add(_stock.Wrap(_stock.Hotkey, IL2CPPChainloader.Instance.Plugins[PluginGuid]));
             }
             _model.Build(settings, extra, withoutSettings);
             _builtSignature = signature;
@@ -291,7 +316,7 @@ namespace BetterBepInEx
                            + " mods in " + watch.ElapsedMilliseconds + " ms.");
         }
 
-        private void Update()
+        internal void PluginUpdate()
         {
             if (!_ready)
             {
@@ -456,9 +481,56 @@ namespace BetterBepInEx
             }
         }
 
-        private void OnDestroy()
+        internal void PluginOnDestroy()
         {
             _blocker.Release();
+        }
+
+        /// <summary>SPT 5: ModulePatch, one instance per target; forwards to the method that always did this.</summary>
+        private sealed class SkipStockWindowPatch : BetterBepInExTargetPatch
+        {
+            internal SkipStockWindowPatch(System.Reflection.MethodBase target) : base(target)
+            {
+            }
+
+            [HarmonyLib.HarmonyPriority(Priority.First)]
+            [SPTushonka.Reflection.Patching.PatchPrefix]
+            private static bool Prefix() => SkipStockWindow();
+        }
+
+        /// <summary>SPT 5: ModulePatch, one instance per target; forwards to the method that always did this.</summary>
+        private sealed class InsteadOfStockBuildPatch : BetterBepInExTargetPatch
+        {
+            internal InsteadOfStockBuildPatch(System.Reflection.MethodBase target) : base(target)
+            {
+            }
+
+            [SPTushonka.Reflection.Patching.PatchPrefix]
+            private static bool Prefix() => InsteadOfStockBuild();
+        }
+    }
+
+    /// <summary>Runs the plugin's Unity callbacks (BasePlugin itself is not a MonoBehaviour on IL2CPP).</summary>
+    public class BetterBepInExPluginRunner : UnityEngine.MonoBehaviour
+    {
+        public BetterBepInExPluginRunner(System.IntPtr pointer) : base(pointer) { }
+
+        private void Update()
+        {
+            if (BetterBepInExPlugin.Disabled || BetterBepInExPlugin.Instance == null) return;
+            BetterBepInExPlugin.Instance.PluginUpdate();
+        }
+
+        private void OnDestroy()
+        {
+            if (BetterBepInExPlugin.Disabled || BetterBepInExPlugin.Instance == null) return;
+            BetterBepInExPlugin.Instance.PluginOnDestroy();
+        }
+
+        private void Start()
+        {
+            if (BetterBepInExPlugin.Disabled || BetterBepInExPlugin.Instance == null) return;
+            BetterBepInExPlugin.Instance.PluginStart();
         }
     }
 }

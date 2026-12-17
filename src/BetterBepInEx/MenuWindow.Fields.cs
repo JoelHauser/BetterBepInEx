@@ -4,6 +4,7 @@ using System.Globalization;
 using System.Linq;
 using BepInEx;
 using BepInEx.Configuration;
+using BetterBepInEx.Core;
 using UnityEngine;
 
 namespace BetterBepInEx
@@ -67,7 +68,7 @@ namespace BetterBepInEx
                 case RowKind.Number:
                     GUILayout.BeginHorizontal();
                     GUILayout.FlexibleSpace();
-                    DrawEditField(row, _skin.NumberField, W(Mathf.Min(U(140), _valueWidth)));
+                    DrawEditField(row, _skin.NumberField, W(UMath.Min(U(140), _valueWidth)));
                     GUILayout.EndHorizontal();
                     break;
                 case RowKind.Text:
@@ -121,7 +122,7 @@ namespace BetterBepInEx
 
             if (Event.current.type == EventType.Repaint)
             {
-                DrawPill(r, value, row, r.Contains(Event.current.mousePosition) && GUI.enabled);
+                DrawPill(r, value, row, UMath.Contains(r, Event.current.mousePosition) && GUI.enabled);
             }
         }
 
@@ -133,26 +134,26 @@ namespace BetterBepInEx
             {
                 t = target;
             }
-            t = Mathf.MoveTowards(t, target, Time.unscaledDeltaTime * 9f);
+            t = UMath.MoveTowards(t, target, Time.unscaledDeltaTime * 9f);
             _switchAnim[key] = t;
 
             _skin.TrackOff.Draw(r, false, false, false, false);
             if (t > 0f)
             {
                 Color old = GUI.color;
-                GUI.color = new Color(1f, 1f, 1f, t * (GUI.enabled ? 1f : 0.4f) * old.a);
+                GUI.color = new Color { r = 1f, g = 1f, b = 1f, a = t * (GUI.enabled ? 1f : 0.4f) * old.a };
                 _skin.TrackOn.Draw(r, false, false, false, false);
                 GUI.color = old;
             }
-            float inset = Mathf.Max(2f, Mathf.Round(r.height * 0.12f));
-            float knob = r.height - inset * 2f;
-            float x = r.x + inset + t * (r.width - knob - inset * 2f);
-            Color knobColor = Color.Lerp(new Color(0.8f, 0.82f, 0.85f), Color.white, t);
+            float inset = UMath.Max(2f, UMath.Round(UMath.Height(r) * 0.12f));
+            float knob = UMath.Height(r) - inset * 2f;
+            float x = UMath.X(r) + inset + t * (UMath.Width(r) - knob - inset * 2f);
+            Color knobColor = UMath.Lerp(new Color { r = 0.8f, g = 0.82f, b = 0.85f, a = 1f }, UMath.ColorWhite, t);
             if (hover)
             {
-                knobColor = Color.white;
+                knobColor = UMath.ColorWhite;
             }
-            _skin.Fill(new Rect(x, r.y + inset, knob, knob), knobColor, _skin.KnobTex);
+            _skin.Fill(new Rect(x, UMath.Y(r) + inset, knob, knob), knobColor, _skin.KnobTex);
         }
 
         // ------------------------------------------------------------------ numbers
@@ -172,8 +173,8 @@ namespace BetterBepInEx
             GUILayout.BeginHorizontal();
             Rect r = GUILayoutUtility.GetRect(U(80), U(30), _skin.Slider, Expand);
             float thumb = _skin.SliderThumb.fixedWidth;
-            float left = r.x + thumb / 2f;
-            float width = Mathf.Max(1f, r.width - thumb);
+            float left = UMath.X(r) + thumb / 2f;
+            float width = UMath.Max(1f, UMath.Width(r) - thumb);
             bool sliding = _slideRow == row;
 
             // Handled here rather than by GUI.HorizontalSlider: a press anywhere on the track takes
@@ -186,16 +187,16 @@ namespace BetterBepInEx
             // held thumb would jump to wherever that puts the mouse.
             switch (_drawingOffscreen ? EventType.Ignore : sliding ? e.type : e.GetTypeForControl(id))
             {
-                case EventType.MouseDown when e.button == 0 && GUI.enabled && max > min && r.Contains(e.mousePosition):
+                case EventType.MouseDown when e.button == 0 && GUI.enabled && max > min && UMath.Contains(r, e.mousePosition):
                     BeginSlide(row);
                     GrabSlider(id);
                     sliding = true;
-                    SlideTo(row, Mathf.Lerp(min, max, Mathf.Clamp01((e.mousePosition.x - left) / width)), min, max, type, value);
+                    SlideTo(row, UMath.Lerp(min, max, UMath.Clamp01((e.mousePosition.x - left) / width)), min, max, type, value);
                     e.Use();
                     break;
                 case EventType.MouseDrag when sliding:
                     GrabSlider(id);
-                    SlideTo(row, Mathf.Lerp(min, max, Mathf.Clamp01((e.mousePosition.x - left) / width)), min, max, type, value);
+                    SlideTo(row, UMath.Lerp(min, max, UMath.Clamp01((e.mousePosition.x - left) / width)), min, max, type, value);
                     e.Use();
                     break;
                 case EventType.MouseUp when sliding && e.button == 0:
@@ -208,29 +209,29 @@ namespace BetterBepInEx
             if (e.type == EventType.Repaint)
             {
                 float shown = sliding ? _slideValue : current;
-                float frac = max > min ? Mathf.Clamp01((shown - min) / (max - min)) : 0f;
+                float frac = max > min ? UMath.Clamp01((shown - min) / (max - min)) : 0f;
                 float trackHeight = U(6);
-                Rect track = new Rect(left, r.y + (r.height - trackHeight) / 2f, width, trackHeight);
+                Rect track = new Rect(left, UMath.Y(r) + (UMath.Height(r) - trackHeight) / 2f, width, trackHeight);
                 Color old = GUI.color;
                 if (!GUI.enabled)
                 {
-                    GUI.color = new Color(1f, 1f, 1f, 0.4f * old.a);
+                    GUI.color = new Color { r = 1f, g = 1f, b = 1f, a = 0.4f * old.a };
                 }
                 _skin.SliderTrack.Draw(track, false, false, false, false);
                 if (frac > 0f)
                 {
-                    _skin.SliderFill.Draw(new Rect(track.x, track.y, Mathf.Max(trackHeight, width * frac), trackHeight), false, false, false, false);
+                    _skin.SliderFill.Draw(new Rect(UMath.X(track), UMath.Y(track), UMath.Max(trackHeight, width * frac), trackHeight), false, false, false, false);
                 }
-                float knob = r.height - _skin.Slider.padding.vertical;
-                Rect thumbRect = new Rect(Mathf.Round(left + width * frac - thumb / 2f), r.y + _skin.Slider.padding.top, thumb, knob);
-                bool hover = GUI.enabled && !ListMoving && r.Contains(e.mousePosition);
+                float knob = UMath.Height(r) - _skin.Slider.padding.vertical;
+                Rect thumbRect = new Rect(UMath.Round(left + width * frac - thumb / 2f), UMath.Y(r) + _skin.Slider.padding.top, thumb, knob);
+                bool hover = GUI.enabled && !ListMoving && UMath.Contains(r, e.mousePosition);
                 _skin.SliderThumb.Draw(thumbRect, hover || sliding, sliding, false, false);
                 GUI.color = old;
             }
             if (row.Setting.ShowRangeAsPercent == true)
             {
                 float percent = max > min ? 100f * ((_slideRow == row ? _slideValue : current) - min) / (max - min) : 0f;
-                GUILayout.Label(CountedLabel(string.Empty, Mathf.RoundToInt(percent), 40, "%"), _skin.Label, W(U(56)));
+                GUILayout.Label(CountedLabel(string.Empty, UMath.RoundToInt(percent), 40, "%"), _skin.Label, W(U(56)));
             }
             else
             {
@@ -247,16 +248,16 @@ namespace BetterBepInEx
         {
             if (SettingsModel.IsWholeNumber(type))
             {
-                return Mathf.Round(value);
+                return UMath.Round(value);
             }
-            float range = Mathf.Abs(max - min);
+            float range = UMath.Abs(max - min);
             if (range <= 0f)
             {
                 return value;
             }
-            float step = Mathf.Pow(10f, Mathf.Floor(Mathf.Log10(range)) - 2f);
-            float rounded = Mathf.Round(value / step) * step;
-            return Mathf.Clamp((float)Math.Round(rounded, 6), Mathf.Min(min, max), Mathf.Max(min, max));
+            float step = UMath.Pow(10f, UMath.Floor(UMath.Log10(range)) - 2f);
+            float rounded = UMath.Round(value / step) * step;
+            return UMath.Clamp((float)Math.Round(rounded, 6), UMath.Min(min, max), UMath.Max(min, max));
         }
 
         private static readonly int SliderHint = "BetterBepInEx.Slider".GetHashCode();
@@ -405,7 +406,7 @@ namespace BetterBepInEx
                 }
                 catch (Exception e)
                 {
-                    BetterBepInExPlugin.Log.LogWarning("Could not save " + file.ConfigFilePath + ": " + e.Message);
+                    BetterBepInExPlugin.Logger.LogWarning("Could not save " + file.ConfigFilePath + ": " + e.Message);
                 }
             }
         }
@@ -594,7 +595,7 @@ namespace BetterBepInEx
             }
             if (Event.current.type == EventType.Repaint)
             {
-                _skin.KeyPlus.Draw(new Rect(r.xMax - U(26), r.y, U(18), r.height), ArrowLabel, false, false, false, false);
+                _skin.KeyPlus.Draw(new Rect(UMath.XMax(r) - U(26), UMath.Y(r), U(18), UMath.Height(r)), ArrowLabel, false, false, false, false);
             }
         }
 
@@ -617,22 +618,25 @@ namespace BetterBepInEx
         private void OpenPopup(Row row, Rect anchor, GUIContent[] labels, int selected, Action<int> onPick)
         {
             CommitEdit();
-            Vector2 topLeft = GUIUtility.GUIToScreenPoint(new Vector2(anchor.x, anchor.y));
-            float itemHeight = _skin.PopupItem.CalcHeight(labels.Length > 0 ? labels[0] : GUIContent.none, anchor.width);
-            float height = Mathf.Min(labels.Length * itemHeight + U(8), U(380));
-            float width = anchor.width;
+            // SPT 5: GUIUtility.GUIToScreenPoint is an icall the loader can't resolve. The same mouse event seen here (inside the
+            // window and scroll view) and at the top of OnGUI differs by exactly that offset.
+            Vector2 local = Event.current.mousePosition;
+            Vector2 topLeft = new Vector2 { x = UMath.X(anchor) + _screenMouse.x - local.x, y = UMath.Y(anchor) + _screenMouse.y - local.y };
+            float itemHeight = _skin.PopupItem.CalcHeight(labels.Length > 0 ? labels[0] : GUIContent.none, UMath.Width(anchor));
+            float height = UMath.Min(labels.Length * itemHeight + U(8), U(380));
+            float width = UMath.Width(anchor);
             foreach (GUIContent l in labels)
             {
-                width = Mathf.Max(width, _skin.PopupItem.CalcSize(l).x + U(24));
+                width = UMath.Max(width, _skin.PopupItem.CalcSize(l).x + U(24));
             }
-            width = Mathf.Min(width, U(520));
+            width = UMath.Min(width, U(520));
 
-            float y = topLeft.y + anchor.height + U(4);
+            float y = topLeft.y + UMath.Height(anchor) + U(4);
             if (y + height > Screen.height)
             {
-                y = Mathf.Max(0f, topLeft.y - height - U(4));
+                y = UMath.Max(0f, topLeft.y - height - U(4));
             }
-            float x = Mathf.Min(topLeft.x, Screen.width - width);
+            float x = UMath.Min(topLeft.x, Screen.width - width);
 
             _popup = new PopupState
             {
@@ -644,7 +648,7 @@ namespace BetterBepInEx
             };
             if (selected > 0)
             {
-                _popup.Scroll = new Vector2(0f, Mathf.Max(0f, selected * itemHeight - height / 2f));
+                _popup.Scroll = new Vector2 { x = 0f, y = UMath.Max(0f, selected * itemHeight - height / 2f) };
             }
         }
 
@@ -660,7 +664,7 @@ namespace BetterBepInEx
 
         private void HandlePopupOutsideClick(Event e)
         {
-            if (_popup != null && e.type == EventType.MouseDown && !_popup.Rect.Contains(e.mousePosition))
+            if (_popup != null && e.type == EventType.MouseDown && !UMath.Contains(_popup.Rect, e.mousePosition))
             {
                 ClosePopup();
                 e.Use();
@@ -683,7 +687,7 @@ namespace BetterBepInEx
             _model.RecordDepth++;
             try
             {
-                GUILayout.BeginArea(new Rect(U(4), U(4), popup.Rect.width - U(8), popup.Rect.height - U(8)));
+                GUILayout.BeginArea(new Rect(U(4), U(4), UMath.Width(popup.Rect) - U(8), UMath.Height(popup.Rect) - U(8)));
                 popup.Scroll = GUILayout.BeginScrollView(popup.Scroll, false, false, GUIStyle.none, GUI.skin.verticalScrollbar, GUIStyle.none);
                 for (int i = 0; i < popup.Labels.Length; i++)
                 {
@@ -697,11 +701,11 @@ namespace BetterBepInEx
                 GUILayout.EndScrollView();
                 GUILayout.EndArea();
             }
-            catch (ExitGUIException)
+            catch (Exception exitGui) when (Il2CppErrors.IsExitGui(exitGui))
             {
                 throw;
             }
-            catch (ArgumentException)
+            catch (Exception argument) when (Il2CppErrors.IsArgument(argument))
             {
             }
             finally
@@ -780,7 +784,7 @@ namespace BetterBepInEx
             {
                 if (GUILayout.Button(UnbindLabel, _skin.IconButton))
                 {
-                    _model.Write(row, row.Kind == RowKind.Shortcut ? (object)KeyboardShortcut.Empty : KeyCode.None);
+                    _model.Write(row, row.Kind == RowKind.Shortcut ? Hotkeys.Empty(row.Setting.SettingType) : KeyCode.None);
                 }
             }
             else
@@ -793,7 +797,7 @@ namespace BetterBepInEx
             {
                 return;
             }
-            Rect inner = new Rect(r.x + U(8), r.y, r.width - U(16), r.height);
+            Rect inner = new Rect(UMath.X(r) + U(8), UMath.Y(r), UMath.Width(r) - U(16), UMath.Height(r));
             if (capturing)
             {
                 _skin.KeyHintActive.Draw(inner, CaptureLabel, false, false, false, false);
@@ -804,13 +808,13 @@ namespace BetterBepInEx
                 _skin.KeyHint.Draw(inner, NotBoundLabel, false, false, false, false);
                 return;
             }
-            float x = inner.x;
+            float x = UMath.X(inner);
             float h = _skin.Keycap.fixedHeight;
-            float y = r.y + (r.height - h) / 2f;
+            float y = UMath.Y(r) + (UMath.Height(r) - h) / 2f;
             for (int i = 0; i < caps.Length; i++)
             {
                 float w = _skin.Keycap.CalcSize(caps[i]).x;
-                if (x + w > inner.xMax)
+                if (x + w > UMath.XMax(inner))
                 {
                     break;
                 }
@@ -832,13 +836,13 @@ namespace BetterBepInEx
                 return row.KeyCaps;
             }
             List<GUIContent> caps = new List<GUIContent>();
-            if (value is KeyboardShortcut shortcut && shortcut.MainKey != KeyCode.None)
+            if (Hotkeys.TryRead(value, out KeyCode shortcutMain, out KeyCode[] shortcutModifiers) && shortcutMain != KeyCode.None)
             {
-                foreach (KeyCode modifier in shortcut.Modifiers)
+                foreach (KeyCode modifier in shortcutModifiers)
                 {
                     caps.Add(new GUIContent(KeyName(modifier)));
                 }
-                caps.Add(new GUIContent(KeyName(shortcut.MainKey)));
+                caps.Add(new GUIContent(KeyName(shortcutMain)));
             }
             else if (value is KeyCode key && key != KeyCode.None)
             {
@@ -939,8 +943,15 @@ namespace BetterBepInEx
                 _keysToCheck = input.SupportedKeyCodes.Where(k => k != KeyCode.None && k != KeyCode.Mouse0).ToArray();
             }
 
+            bool ignoreF13 = _plugin.IgnoreF13.Value;
             foreach (KeyCode key in _keysToCheck)
             {
+                // Overlays (NVIDIA FrameView, Steam, Discord) send phantom F13 presses, which
+                // would be bound in place of the key the player pressed.
+                if (ignoreF13 && key == KeyCode.F13)
+                {
+                    continue;
+                }
                 if (input.GetKeyDown(key) && !_capturePressed.Contains(key))
                 {
                     _capturePressed.Add(key);
@@ -1005,7 +1016,7 @@ namespace BetterBepInEx
             }
             else
             {
-                value = new KeyboardShortcut(main, modifiers);
+                value = Hotkeys.Make(row.Setting.SettingType, main, modifiers);
             }
 
             _model.RecordDepth++;
@@ -1027,7 +1038,7 @@ namespace BetterBepInEx
 
         private void DrawColor(Row row)
         {
-            Color color = row.Setting.Get() is Color c ? c : Color.white;
+            Color color = row.Setting.Get() is Color c ? c : UMath.ColorWhite;
             bool expanded = _expandedColors.Contains(row);
             GUILayout.BeginHorizontal();
             // The swatch is the button that opens the channel sliders: it is what players click.
@@ -1042,14 +1053,14 @@ namespace BetterBepInEx
             }
             if (Event.current.type == EventType.Repaint)
             {
-                float edge = expanded ? Mathf.Max(2f, U(2)) : 1f;
-                Color border = expanded ? Skin.Accent : swatch.Contains(Event.current.mousePosition) ? Skin.InputHoverBorder : Skin.InputBorder;
+                float edge = expanded ? UMath.Max(2f, U(2)) : 1f;
+                Color border = expanded ? Skin.Accent : UMath.Contains(swatch, Event.current.mousePosition) ? Skin.InputHoverBorder : Skin.InputBorder;
                 _skin.Fill(swatch, border);
-                _skin.Fill(new Rect(swatch.x + edge, swatch.y + edge, swatch.width - edge * 2, swatch.height - edge * 2), new Color(color.r, color.g, color.b, 1f));
+                _skin.Fill(new Rect(UMath.X(swatch) + edge, UMath.Y(swatch) + edge, UMath.Width(swatch) - edge * 2, UMath.Height(swatch) - edge * 2), new Color { r = color.r, g = color.g, b = color.b, a = 1f });
             }
             GUILayout.Space(U(6));
 
-            if (row.ValueText == null || !(row.ValueTextOf is Color shownColor) || shownColor != color)
+            if (row.ValueText == null || !(row.ValueTextOf is Color shownColor) || UMath.Neq(shownColor, color))
             {
                 row.ValueText = "#" + ColorUtility.ToHtmlStringRGBA(color);
                 row.ValueTextOf = color;
@@ -1082,7 +1093,7 @@ namespace BetterBepInEx
                 next.g = ChannelSlider("G", color.g);
                 next.b = ChannelSlider("B", color.b);
                 next.a = ChannelSlider("A", color.a);
-                if (next != color)
+                if (UMath.Neq(next, color))
                 {
                     _model.Write(row, next);
                 }
@@ -1097,16 +1108,16 @@ namespace BetterBepInEx
             if (Event.current.type == EventType.Repaint)
             {
                 float thumb = _skin.SliderThumb.fixedWidth;
-                Rect track = new Rect(r.x + thumb / 2f, r.y + (r.height - U(6)) / 2f, r.width - thumb, U(6));
+                Rect track = new Rect(UMath.X(r) + thumb / 2f, UMath.Y(r) + (UMath.Height(r) - U(6)) / 2f, UMath.Width(r) - thumb, U(6));
                 _skin.SliderTrack.Draw(track, false, false, false, false);
-                _skin.SliderFill.Draw(new Rect(track.x, track.y, Mathf.Max(U(6), track.width * value), track.height), false, false, false, false);
+                _skin.SliderFill.Draw(new Rect(UMath.X(track), UMath.Y(track), UMath.Max(U(6), UMath.Width(track) * value), UMath.Height(track)), false, false, false, false);
             }
             float v = GUI.HorizontalSlider(r, value, 0f, 1f, _skin.Slider, _skin.SliderThumb);
-            GUILayout.Label(CountLabel(Mathf.RoundToInt(v * 255f)), _skin.Small, W(U(32)));
+            GUILayout.Label(CountLabel(UMath.RoundToInt(v * 255f)), _skin.Small, W(U(32)));
             GUILayout.EndHorizontal();
             // Only snap to 1/255 when the slider moved; snapping an untouched 0.3 would write the
             // setting on every frame the sliders are open.
-            return Mathf.Approximately(v, value) ? value : Mathf.Round(v * 255f) / 255f;
+            return UMath.Approximately(v, value) ? value : UMath.Round(v * 255f) / 255f;
         }
     }
 }

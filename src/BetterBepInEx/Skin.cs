@@ -1,3 +1,4 @@
+using SPTushonka.Reflection.Il2Cpp;
 using System.Collections.Generic;
 using UnityEngine;
 
@@ -64,13 +65,13 @@ namespace BetterBepInEx
 
         public bool SameAs(SkinOptions other)
         {
-            return Theme == other.Theme && Accent == other.Accent && Header == other.Header && SameSize(other);
+            return Theme == other.Theme && UMath.Eq(Accent, other.Accent) && UMath.Eq(Header, other.Header) && SameSize(other);
         }
 
         /// <summary>True when everything that sizes text and rows matches; the rest are colours.</summary>
         public bool SameSize(SkinOptions other)
         {
-            return Mathf.Approximately(TextScale, other.TextScale) && Compact == other.Compact;
+            return UMath.Approximately(TextScale, other.TextScale) && Compact == other.Compact;
         }
     }
 
@@ -122,13 +123,13 @@ namespace BetterBepInEx
         private readonly List<Object> _owned = new List<Object>();
         private Font _font;
 
-        public float U(float v) => Mathf.Round(v * Scale);
+        public float U(float v) => UMath.Round(v * Scale);
 
         /// <summary>
         /// Sizes that hold a line of text (field heights, list rows) grow with the text size as
         /// well as the menu scale, or bigger text would be clipped.
         /// </summary>
-        public float T(float v) => Mathf.Round(v * Scale * Options.TextScale);
+        public float T(float v) => UMath.Round(v * Scale * Options.TextScale);
 
         public void Build(float scale, Font font, SkinOptions options)
         {
@@ -148,8 +149,8 @@ namespace BetterBepInEx
                 GuiSkin.font = _font;
             }
 
-            WhiteTex = Solid(Color.white);
-            KnobTex = Circle(Color.white, 16);
+            WhiteTex = Solid(UMath.ColorWhite);
+            KnobTex = Circle(UMath.ColorWhite, 16);
             SearchIcon = Magnifier(32);
             ShadowBorder = R(30);
             ShadowTex = Shadow(ShadowBorder);
@@ -193,7 +194,7 @@ namespace BetterBepInEx
             GroupHeader = TextStyle(14, Accent, FontStyle.Bold);
             GroupHeader.margin = Offset(0);
             GroupHeader.padding = Offset(U(4), 0, compact ? U(12) : U(20), compact ? U(6) : U(8));
-            GroupHeader.hover.textColor = Color.white;
+            GroupHeader.hover.textColor = UMath.ColorWhite;
             GroupHeaderDanger = new GUIStyle(GroupHeader);
             GroupHeaderDanger.normal.textColor = Danger;
             // The section of settings a mod hides: a warning heading and a note under it, both
@@ -217,7 +218,7 @@ namespace BetterBepInEx
             Description.padding = Offset(U(2), U(2), 0, U(2));
             DangerText = TextStyle(12, Danger);
             DangerText.wordWrap = true;
-            DangerText.hover.textColor = Color.Lerp(Danger, Color.white, 0.35f);
+            DangerText.hover.textColor = UMath.Lerp(Danger, UMath.ColorWhite, 0.35f);
 
             Badge = Make(TextStyle(11, AccentText, FontStyle.Bold), Rounded(Accent, 8, null), 8);
             Badge.alignment = TextAnchor.MiddleCenter;
@@ -252,14 +253,14 @@ namespace BetterBepInEx
             // This menu's own entry: bold, in the accent, so it stands out among the mods.
             SidebarTextOwn = new GUIStyle(SidebarText) { fontStyle = FontStyle.Bold };
             SidebarTextOwn.normal.textColor = Accent;
-            SidebarTextOwn.hover.textColor = Color.Lerp(Accent, Color.white, 0.3f);
+            SidebarTextOwn.hover.textColor = UMath.Lerp(Accent, UMath.ColorWhite, 0.3f);
             SidebarTextActive.normal.textColor = TextColor;
             SidebarHeader = TextStyle(10, MutedColor, FontStyle.Bold);
             SidebarHeader.padding = Offset(U(14), 0, U(16), U(6));
             SidebarSelected = Make(null, selected, 6);
             SidebarToggle = TextStyle(10, Accent, FontStyle.Bold);
             SidebarToggle.padding = Offset(U(6), U(6), U(16), U(6));
-            SidebarToggle.hover.textColor = Color.white;
+            SidebarToggle.hover.textColor = UMath.ColorWhite;
             SidebarHiddenToggle = new GUIStyle(SidebarToggle) { alignment = TextAnchor.MiddleLeft };
             SidebarHiddenToggle.padding = Offset(U(14), U(6), U(2), U(8));
 
@@ -267,23 +268,23 @@ namespace BetterBepInEx
             Button = Make(TextStyle(13, TextColor), Rounded(ButtonBg, 6, null), 6);
             Button.hover.background = Rounded(ButtonHover, 6, null);
             Button.active.background = Rounded(ButtonActive, 6, null);
-            Button.hover.textColor = Color.white;
-            Button.active.textColor = Color.white;
+            Button.hover.textColor = UMath.ColorWhite;
+            Button.active.textColor = UMath.ColorWhite;
             Button.alignment = TextAnchor.MiddleCenter;
             Button.padding = Offset(U(14), U(14), U(6), U(7));
             Button.margin = Offset(U(3), U(3), U(2), U(2));
             ButtonAccent = new GUIStyle(Button);
             ButtonAccent.normal.background = Rounded(Accent, 6, null);
-            ButtonAccent.hover.background = Rounded(Color.Lerp(Accent, Color.white, 0.18f), 6, null);
-            ButtonAccent.active.background = Rounded(Color.Lerp(Accent, Color.black, 0.1f), 6, null);
+            ButtonAccent.hover.background = Rounded(UMath.Lerp(Accent, UMath.ColorWhite, 0.18f), 6, null);
+            ButtonAccent.active.background = Rounded(UMath.Lerp(Accent, UMath.ColorBlack, 0.1f), 6, null);
             ButtonAccent.normal.textColor = AccentText;
             ButtonAccent.hover.textColor = AccentText;
             ButtonAccent.active.textColor = AccentText;
             ButtonAccent.fontStyle = FontStyle.Bold;
             ButtonDanger = new GUIStyle(Button);
             ButtonDanger.normal.background = Rounded(Danger, 6, null);
-            ButtonDanger.hover.background = Rounded(Color.Lerp(Danger, Color.white, 0.15f), 6, null);
-            ButtonDanger.normal.textColor = Color.white;
+            ButtonDanger.hover.background = Rounded(UMath.Lerp(Danger, UMath.ColorWhite, 0.15f), 6, null);
+            ButtonDanger.normal.textColor = UMath.ColorWhite;
             ButtonDanger.fontStyle = FontStyle.Bold;
 
             // Ghost buttons: text only until hovered. The quiet style for secondary actions.
@@ -295,10 +296,10 @@ namespace BetterBepInEx
             // (a favourite, a mod hidden from the list). A chip beside ghost buttons sat shorter.
             GhostOn = new GUIStyle(Ghost);
             GhostOn.normal.textColor = Accent;
-            GhostOn.hover.textColor = Color.Lerp(Accent, Color.white, 0.3f);
+            GhostOn.hover.textColor = UMath.Lerp(Accent, UMath.ColorWhite, 0.3f);
             GhostDanger = new GUIStyle(Ghost);
             GhostDanger.normal.textColor = Danger;
-            GhostDanger.hover.textColor = Color.white;
+            GhostDanger.hover.textColor = UMath.ColorWhite;
             GhostDanger.hover.background = Rounded(DangerBg, 6, null);
             IconButton = new GUIStyle(Ghost);
             IconButton.fontSize = FontSize(18);
@@ -320,7 +321,7 @@ namespace BetterBepInEx
             ClearGlyph.padding = Offset(0, 0, 0, U(2));
             ClearGlyph.hover.textColor = TextColor;
             LinkButton = TextStyle(12, Accent);
-            LinkButton.hover.textColor = Color.white;
+            LinkButton.hover.textColor = UMath.ColorWhite;
             LinkButton.padding = Offset(U(6), U(2), U(2), U(2));
             Dropdown = new GUIStyle(Button);
             Dropdown.normal.background = Rounded(InputBg, 6, InputBorder);
@@ -335,7 +336,7 @@ namespace BetterBepInEx
             TextField = Make(TextStyle(13, TextColor), input, 6);
             TextField.hover.background = Rounded(InputBg, 6, InputHoverBorder);
             TextField.focused.background = Rounded(InputBg, 6, Accent);
-            TextField.focused.textColor = Color.white;
+            TextField.focused.textColor = UMath.ColorWhite;
             TextField.padding = Offset(U(10), U(10), U(6), U(7));
             TextField.margin = Offset(0, 0, U(2), U(2));
             TextField.clipping = TextClipping.Clip;
@@ -363,7 +364,7 @@ namespace BetterBepInEx
             KeyField.margin = Offset(0, 0, U(2), U(2));
             KeyField.fixedHeight = T(34);
             KeyFieldActive = new GUIStyle(KeyField);
-            KeyFieldActive.normal.background = Rounded(Color.Lerp(InputBg, Accent, 0.08f), 6, Accent);
+            KeyFieldActive.normal.background = Rounded(UMath.Lerp(InputBg, Accent, 0.08f), 6, Accent);
             KeyFieldActive.hover.background = KeyFieldActive.normal.background;
             KeyFieldActive.normal.textColor = Accent;
             KeyFieldActive.hover.textColor = Accent;
@@ -385,7 +386,7 @@ namespace BetterBepInEx
             ChipOn.normal.background = Rounded(AccentSoft, 12, Accent);
             ChipOn.hover.background = ChipOn.normal.background;
             ChipOn.normal.textColor = Accent;
-            ChipOn.hover.textColor = Color.Lerp(Accent, Color.white, 0.3f);
+            ChipOn.hover.textColor = UMath.Lerp(Accent, UMath.ColorWhite, 0.3f);
             // The filter bar's chips: as tall as the mod's search box beside them, with its
             // margins and corners, so the two line up.
             FilterChip = new GUIStyle(Chip);
@@ -398,8 +399,9 @@ namespace BetterBepInEx
             FilterChipOn = new GUIStyle(FilterChip);
             FilterChipOn.normal.background = Rounded(AccentSoft, 15, Accent);
             FilterChipOn.hover.background = FilterChipOn.normal.background;
-            FilterChipOn.normal.textColor = ChipOn.normal.textColor;
-            FilterChipOn.hover.textColor = ChipOn.hover.textColor;
+            // SPT 5: no GUIStyleState.textColor reads (getter icall unresolvable); same colours as ChipOn.
+            FilterChipOn.normal.textColor = Accent;
+            FilterChipOn.hover.textColor = UMath.Lerp(Accent, UMath.ColorWhite, 0.3f);
             TrackOn = Make(null, Rounded(Accent, 11, null), 11);
             TrackOff = Make(null, Rounded(TrackOffColor, 11, null), 11);
 
@@ -439,8 +441,8 @@ namespace BetterBepInEx
             };
             SliderThumb = new GUIStyle { fixedWidth = U(16) };
             SliderThumb.normal.background = Circle(Accent, 16);
-            SliderThumb.hover.background = Circle(Color.Lerp(Accent, Color.white, 0.25f), 16);
-            SliderThumb.active.background = Circle(Color.Lerp(Accent, Color.white, 0.45f), 16);
+            SliderThumb.hover.background = Circle(UMath.Lerp(Accent, UMath.ColorWhite, 0.25f), 16);
+            SliderThumb.active.background = Circle(UMath.Lerp(Accent, UMath.ColorWhite, 0.45f), 16);
 
             // ---------------------------------------------------------------- fallback skin
             // What every control falls back to, including the stock drawer's.
@@ -471,7 +473,7 @@ namespace BetterBepInEx
             GuiSkin.toggle.onHover.background = ChipOn.normal.background;
             GuiSkin.toggle.onNormal.textColor = Accent;
             GuiSkin.toggle.onHover.textColor = Accent;
-            GuiSkin.settings.selectionColor = new Color(Accent.r, Accent.g, Accent.b, 0.4f);
+            GuiSkin.settings.selectionColor = new Color { r = Accent.r, g = Accent.g, b = Accent.b, a = 0.4f };
             GuiSkin.settings.cursorColor = Accent;
 
             // Last, once every style has its font and padding: the corners of the short styles
@@ -505,7 +507,7 @@ namespace BetterBepInEx
             {
                 return;
             }
-            int radius = Mathf.Max(1, Mathf.FloorToInt((width > 0f ? Mathf.Min(height, width) : height) / 2f) - 1);
+            int radius = UMath.Max(1, UMath.FloorToInt((width > 0f ? UMath.Min(height, width) : height) / 2f) - 1);
             s.border = new RectOffset(radius + 1, radius + 1, radius + 1, radius + 1);
             s.normal.background = Refit(s.normal.background, radius);
             s.hover.background = Refit(s.hover.background, radius);
@@ -568,7 +570,7 @@ namespace BetterBepInEx
         {
             // Multiplied by the current alpha, so fills fade with the rest of the window.
             Color old = GUI.color;
-            GUI.color = new Color(color.r, color.g, color.b, color.a * old.a);
+            GUI.color = new Color { r = color.r, g = color.g, b = color.b, a = color.a * old.a };
             GUI.DrawTexture(r, tex ?? WhiteTex);
             GUI.color = old;
         }
@@ -586,16 +588,16 @@ namespace BetterBepInEx
         /// at the size they are shown, so corners stay as round and edges as sharp at 4K as at
         /// 1080p; the nine-slice borders use the same value, so they always match the texture.
         /// </summary>
-        private int R(int basePx) => Mathf.Max(1, Mathf.RoundToInt(basePx * Scale));
+        private int R(int basePx) => UMath.Max(1, UMath.RoundToInt(basePx * Scale));
 
-        private int FontSize(int basePx) => Mathf.Max(8, Mathf.RoundToInt(basePx * Scale * Options.TextScale));
+        private int FontSize(int basePx) => UMath.Max(8, UMath.RoundToInt(basePx * Scale * Options.TextScale));
 
         /// <summary>Sets the static palette for a theme. The accent and header colours are the player's own.</summary>
         private static void ApplyPalette(MenuTheme theme, Color accent, Color header)
         {
             Danger = Hex(0xE06C60);
             DangerBg = Hex(0x3A1F1C);
-            HoverOverlay = new Color(1f, 1f, 1f, 0.035f);
+            HoverOverlay = new Color { r = 1f, g = 1f, b = 1f, a = 0.035f };
             switch (theme)
             {
                 case MenuTheme.Black:
@@ -613,7 +615,7 @@ namespace BetterBepInEx
                         text: 0xF3F1EC, soft: 0xD5D8DC, muted: 0xA6ACB3, track: 0x50565F, keycap: 0x474C55, keycapEdge: 0x585E68,
                         keycapLip: 0x2A2D32, tag: 0x41464E, badge: 0x474C55, scroll: 0x555B64, popup: 0x30343A,
                         popupBorder: 0x4F555E, tooltip: 0x1E2024);
-                    HoverOverlay = new Color(1f, 1f, 1f, 0.05f);
+                    HoverOverlay = new Color { r = 1f, g = 1f, b = 1f, a = 0.05f };
                     break;
                 case MenuTheme.HighContrast:
                     Set(window: 0x000000, outline: 0x8A8A8A, card: 0x0B0B0B, cardBorder: 0x707070, divider: 0x4A4A4A,
@@ -623,7 +625,7 @@ namespace BetterBepInEx
                         keycapLip: 0x000000, tag: 0x2A2A2A, badge: 0x333333, scroll: 0x8A8A8A, popup: 0x050505,
                         popupBorder: 0xA0A0A0, tooltip: 0x000000);
                     Danger = Hex(0xFF6E61);
-                    HoverOverlay = new Color(1f, 1f, 1f, 0.08f);
+                    HoverOverlay = new Color { r = 1f, g = 1f, b = 1f, a = 0.08f };
                     break;
                 case MenuTheme.Tan:
                     Set(window: 0x1A1814, outline: 0x3A342B, card: 0x221F1A, cardBorder: 0x332E26, divider: 0x2E2A22,
@@ -647,8 +649,8 @@ namespace BetterBepInEx
             Accent = accent;
             // Dark text on a light accent, white on a dark one, by perceived brightness.
             float luminance = 0.299f * accent.r + 0.587f * accent.g + 0.114f * accent.b;
-            AccentText = luminance > 0.55f ? Hex(0x17140C) : Color.white;
-            AccentSoft = Color.Lerp(CardBg, accent, 0.18f);
+            AccentText = luminance > 0.55f ? Hex(0x17140C) : UMath.ColorWhite;
+            AccentSoft = UMath.Lerp(CardBg, accent, 0.18f);
             header.a = 1f;
             HeaderColor = header;
         }
@@ -733,12 +735,12 @@ namespace BetterBepInEx
 
         private Texture2D NewTexture(int w, int h)
         {
-            Texture2D t = new Texture2D(w, h, TextureFormat.RGBA32, false)
+            Texture2D t = (new Texture2D(w, h, TextureFormat.RGBA32, false)
             {
                 hideFlags = HideFlags.HideAndDontSave,
                 wrapMode = TextureWrapMode.Clamp,
                 filterMode = FilterMode.Bilinear,
-            };
+            }).KeepLoaded();
             _owned.Add(t);
             return t;
         }
@@ -768,12 +770,12 @@ namespace BetterBepInEx
                 for (int x = 0; x < size; x++)
                 {
                     float d = CornerDistance(x + 0.5f, y + 0.5f, size, radius);
-                    float coverage = radius == 0 ? 1f : Mathf.Clamp01(radius - d + 0.5f);
+                    float coverage = radius == 0 ? 1f : UMath.Clamp01(radius - d + 0.5f);
                     Color c = fill;
                     if (outline.HasValue)
                     {
-                        float inner = Mathf.Clamp01(radius - 1f - d + 0.5f);
-                        c = Color.Lerp(fill, outline.Value, 1f - inner);
+                        float inner = UMath.Clamp01(radius - 1f - d + 0.5f);
+                        c = UMath.Lerp(fill, outline.Value, 1f - inner);
                     }
                     c.a *= coverage;
                     pixels[y * size + x] = c;
@@ -804,12 +806,12 @@ namespace BetterBepInEx
                 {
                     float px = x + 0.5f;
                     float py = y + 0.5f;
-                    float dx = px - Mathf.Clamp(px, radius, size - radius);
-                    float dy = py - Mathf.Clamp(py, lo, hi);
-                    float d = Mathf.Sqrt(dx * dx + dy * dy);
-                    float coverage = Mathf.Clamp01(radius - d + 0.5f);
-                    float inner = Mathf.Clamp01(radius - 1f - d + 0.5f);
-                    Color c = Color.Lerp(fill, outline, 1f - inner);
+                    float dx = px - UMath.Clamp(px, radius, size - radius);
+                    float dy = py - UMath.Clamp(py, lo, hi);
+                    float d = UMath.Sqrt(dx * dx + dy * dy);
+                    float coverage = UMath.Clamp01(radius - d + 0.5f);
+                    float inner = UMath.Clamp01(radius - 1f - d + 0.5f);
+                    Color c = UMath.Lerp(fill, outline, 1f - inner);
                     c.a *= coverage;
                     pixels[y * size + x] = c;
                 }
@@ -831,9 +833,9 @@ namespace BetterBepInEx
                 for (int x = 0; x < size; x++)
                 {
                     float d = CornerDistance(x + 0.5f, y + 0.5f, size, radius);
-                    float coverage = Mathf.Clamp01(radius - d + 0.5f);
+                    float coverage = UMath.Clamp01(radius - d + 0.5f);
                     // Texture rows run bottom-up, so y == 0 is the bottom edge.
-                    Color c = y < 2 ? KeycapLip : Color.Lerp(KeycapBg, KeycapEdge, 1f - Mathf.Clamp01(radius - 1f - d + 0.5f));
+                    Color c = y < 2 ? KeycapLip : UMath.Lerp(KeycapBg, KeycapEdge, 1f - UMath.Clamp01(radius - 1f - d + 0.5f));
                     c.a *= coverage;
                     pixels[y * size + x] = c;
                 }
@@ -858,7 +860,7 @@ namespace BetterBepInEx
                     float dx = x + 0.5f - c;
                     float dy = y + 0.5f - c;
                     Color p = fill;
-                    p.a *= Mathf.Clamp01(r - Mathf.Sqrt(dx * dx + dy * dy) + 0.5f);
+                    p.a *= UMath.Clamp01(r - UMath.Sqrt(dx * dx + dy * dy) + 0.5f);
                     pixels[y * size + x] = p;
                 }
             }
@@ -872,20 +874,20 @@ namespace BetterBepInEx
         {
             Texture2D t = NewTexture(size, size);
             Color[] pixels = new Color[size * size];
-            Vector2 centre = new Vector2(size * 0.42f, size * 0.58f);
+            Vector2 centre = new Vector2 { x = size * 0.42f, y = size * 0.58f };
             float radius = size * 0.27f;
             float ring = size * 0.075f;
-            Vector2 a = centre + new Vector2(radius * 0.72f, -radius * 0.72f);
-            Vector2 b = new Vector2(size * 0.86f, size * 0.14f);
+            Vector2 a = UMath.Add(centre, new Vector2 { x = radius * 0.72f, y = -radius * 0.72f });
+            Vector2 b = new Vector2 { x = size * 0.86f, y = size * 0.14f };
             float handle = size * 0.085f;
             for (int y = 0; y < size; y++)
             {
                 for (int x = 0; x < size; x++)
                 {
-                    Vector2 p = new Vector2(x + 0.5f, y + 0.5f);
-                    float ringCoverage = Mathf.Clamp01(ring - Mathf.Abs((p - centre).magnitude - radius) + 0.5f);
-                    float handleCoverage = Mathf.Clamp01(handle - DistanceToSegment(p, a, b) + 0.5f);
-                    pixels[y * size + x] = new Color(1f, 1f, 1f, Mathf.Max(ringCoverage, handleCoverage));
+                    Vector2 p = new Vector2 { x = x + 0.5f, y = y + 0.5f };
+                    float ringCoverage = UMath.Clamp01(ring - UMath.Abs(UMath.Magnitude((UMath.Sub(p, centre))) - radius) + 0.5f);
+                    float handleCoverage = UMath.Clamp01(handle - DistanceToSegment(p, a, b) + 0.5f);
+                    pixels[y * size + x] = new Color { r = 1f, g = 1f, b = 1f, a = UMath.Max(ringCoverage, handleCoverage) };
                 }
             }
             t.SetPixels(pixels);
@@ -907,8 +909,8 @@ namespace BetterBepInEx
                 for (int x = 0; x < size; x++)
                 {
                     float d = CornerDistance(x + 0.5f, y + 0.5f, size, spread);
-                    float f = Mathf.Clamp01(1f - d / spread);
-                    pixels[y * size + x] = new Color(0f, 0f, 0f, 0.55f * f * f);
+                    float f = UMath.Clamp01(1f - d / spread);
+                    pixels[y * size + x] = new Color { r = 0f, g = 0f, b = 0f, a = 0.55f * f * f };
                 }
             }
             t.SetPixels(pixels);
@@ -918,24 +920,24 @@ namespace BetterBepInEx
 
         private static float DistanceToSegment(Vector2 p, Vector2 a, Vector2 b)
         {
-            Vector2 ab = b - a;
-            float k = Mathf.Clamp01(Vector2.Dot(p - a, ab) / ab.sqrMagnitude);
-            return (p - (a + ab * k)).magnitude;
+            Vector2 ab = UMath.Sub(b, a);
+            float k = UMath.Clamp01(UMath.Dot(UMath.Sub(p, a), ab) / UMath.SqrMagnitude(ab));
+            return UMath.Magnitude((UMath.Sub(p, (UMath.Add(a, UMath.Mul(ab, k))))));
         }
 
         /// <summary>Distance from the rectangle inset by the radius: 0 inside it, the radius on the outer edge.</summary>
         private static float CornerDistance(float x, float y, int size, int radius)
         {
-            float cx = Mathf.Clamp(x, radius, size - radius);
-            float cy = Mathf.Clamp(y, radius, size - radius);
+            float cx = UMath.Clamp(x, radius, size - radius);
+            float cy = UMath.Clamp(y, radius, size - radius);
             float dx = x - cx;
             float dy = y - cy;
-            return Mathf.Sqrt(dx * dx + dy * dy);
+            return UMath.Sqrt(dx * dx + dy * dy);
         }
 
         private static Color Hex(int rgb, float alpha = 1f)
         {
-            return new Color(((rgb >> 16) & 0xFF) / 255f, ((rgb >> 8) & 0xFF) / 255f, (rgb & 0xFF) / 255f, alpha);
+            return new Color { r = ((rgb >> 16) & 0xFF) / 255f, g = ((rgb >> 8) & 0xFF) / 255f, b = (rgb & 0xFF) / 255f, a = alpha };
         }
     }
 }
