@@ -228,15 +228,9 @@ namespace BetterBepInEx
                 _skin.SliderThumb.Draw(thumbRect, hover || sliding, sliding, false, false);
                 GUI.color = old;
             }
-            if (row.Setting.ShowRangeAsPercent == true)
-            {
-                float percent = max > min ? 100f * ((_slideRow == row ? _slideValue : current) - min) / (max - min) : 0f;
-                GUILayout.Label(CountedLabel(string.Empty, UMath.RoundToInt(percent), 40, "%"), _skin.Label, W(U(56)));
-            }
-            else
-            {
-                DrawEditField(row, _skin.NumberField, W(U(76)));
-            }
+            // A percent slider's number is a field too: click it and type 40 or 40% instead of
+            // dragging to it.
+            DrawEditField(row, _skin.NumberField, W(U(IsPercent(row) ? 64 : 76)));
             GUILayout.EndHorizontal();
         }
 
@@ -445,7 +439,7 @@ namespace BetterBepInEx
         private void DrawEditField(Row row, GUIStyle style, params GUILayoutOption[] options)
         {
             bool focused = _focusedName == row.ControlName;
-            string shown = _editingRow == row ? _editBuffer : _slideRow == row ? SlideText(row) : ShownValue(row);
+            string shown = _editingRow == row ? _editBuffer : IsPercent(row) ? PercentText(row) : _slideRow == row ? SlideText(row) : ShownValue(row);
             GUI.SetNextControlName(row.ControlName);
             string typed = GUILayout.TextField(shown ?? string.Empty, style, options);
             if (typed != shown)
@@ -463,6 +457,19 @@ namespace BetterBepInEx
                 // produced (a Reset link appearing, say).
                 CommitEdit();
             }
+        }
+
+        /// <summary>A slider the mod asked to show as a percent of its range.</summary>
+        private static bool IsPercent(Row row) => row.Kind == RowKind.Range && row.Setting.ShowRangeAsPercent == true;
+
+        /// <summary>"40%": where the value (or the held thumb) sits in the range, as a whole percent.</summary>
+        private string PercentText(Row row)
+        {
+            double min = Convert.ToDouble(row.Setting.AcceptableValueRange.Key, CultureInfo.InvariantCulture);
+            double max = Convert.ToDouble(row.Setting.AcceptableValueRange.Value, CultureInfo.InvariantCulture);
+            double value = _slideRow == row ? _slideValue : ToFloat(row.Setting.Get());
+            double percent = max > min ? 100.0 * (value - min) / (max - min) : 0.0;
+            return CountedLabel(string.Empty, (int)Math.Round(percent), 40, "%").text;
         }
 
         /// <summary>The value's text for the row's field, formatted again only when the value changes.</summary>
@@ -519,7 +526,8 @@ namespace BetterBepInEx
             string text = _editBuffer;
             _editingRow = null;
             _editBuffer = null;
-            if (row == null || text == null || text == FormatValue(row))
+            bool percent = row != null && IsPercent(row);
+            if (row == null || text == null || text == (percent ? PercentText(row) : FormatValue(row)))
             {
                 return;
             }
@@ -538,11 +546,21 @@ namespace BetterBepInEx
                 }
                 else
                 {
-                    double number = double.Parse(text.Trim().Replace(',', '.'), NumberStyles.Float, CultureInfo.InvariantCulture);
+                    string trimmed = text.Trim();
+                    if (percent)
+                    {
+                        trimmed = trimmed.TrimEnd('%').TrimEnd();
+                    }
+                    double number = double.Parse(trimmed.Replace(',', '.'), NumberStyles.Float, CultureInfo.InvariantCulture);
                     if (row.Kind == RowKind.Range)
                     {
                         double min = Convert.ToDouble(row.Setting.AcceptableValueRange.Key, CultureInfo.InvariantCulture);
                         double max = Convert.ToDouble(row.Setting.AcceptableValueRange.Value, CultureInfo.InvariantCulture);
+                        if (percent)
+                        {
+                            // Typed as a percent of the range: 40 on a 0..2 slider is 0.8.
+                            number = Math.Round(min + number / 100.0 * (max - min), 6);
+                        }
                         number = Math.Max(Math.Min(min, max), Math.Min(Math.Max(min, max), number));
                     }
                     if (SettingsModel.IsWholeNumber(type))
