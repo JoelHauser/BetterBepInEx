@@ -12,7 +12,7 @@ A replacement for SPT's F12 mod settings menu. Same hotkey, same settings, a muc
 - **Keybinds page** listing every mod's keys, with keys that several mods share at the top.
 - **Screenshot a mod's settings**: one click saves a picture of every setting, with your changes
   marked, and copies it so you can paste it straight into Discord when someone asks for your config.
-- **Smooth sliders and scrolling**, a resizable window, and text that scales with your screen.
+- **Smooth sliders and scrolling**, with the number beside every slider (percents too) open to typing, a resizable window, and text that scales with your screen.
 - **Show advanced** in the title bar for hidden and advanced settings.
 - **Make it yours**: five themes, eight fonts, your own accent color, a color for the category
   headings inside a mod, text size and compact rows.

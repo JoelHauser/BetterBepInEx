@@ -36,8 +36,8 @@ A better F12 menu. Same key, same settings, in a window that's actually nice to 
   Click it to come back. While it's in front during a raid, it holds you still, like the inventory.
 - **Make it yours.** Five themes (Dark, Black for OLED, Grey, High contrast, Tan), eight fonts,
   any accent color, a color for the category headings inside a mod, text size and compact rows.
-- **Smooth sliders and scrolling**, a resizable window, and sizing that fits 1080p, 1440p,
-  ultrawide and 4K.
+- **Smooth sliders and scrolling**: drag a slider or click its number (percents too) and type it.
+  A resizable window, and sizing that fits 1080p, 1440p, ultrawide and 4K.
 
 ![Keybinds page](https://raw.githubusercontent.com/JoelHauser/BetterBepInEx/main/docs/images/keybinds.png)
 

@@ -1,0 +1,70 @@
+# BetterBepInEx
+
+SPT client mod that replaces the F12 BepInEx configuration menu (ConfigurationManager) with
+its own IMGUI window. Client only; no server part.
+
+## Branches and versions
+
+| Branch | Game | Version line | Notes |
+|---|---|---|---|
+| `main` | SPT 4.1.x (Mono, BepInEx 5) | 1.x | What is posted on the Forge. |
+| `spt-5.0` | SPT 5.0 / EFT 1.3.5 (IL2CPP, BepInEx 6, .NET 10) | 2.x | Port of main. |
+
+- A change on `main` is ported by hand to `spt-5.0`: the port's code has the same shape, but
+  calls `UMath` (src/BetterBepInEx/UMath.cs) where main calls `Mathf`/`Rect`/`Color` members,
+  and patches go through SPT's `ModulePatch` (SPT 5 disables client mods that patch with raw
+  Harmony). New code that sticks to `System.Math` and existing helpers ports unchanged.
+- The version is in two places that must agree: `PluginVersion` in
+  src/BetterBepInEx/BetterBepInExPlugin.cs and `<Version>` in src/BetterBepInEx/BetterBepInEx.csproj.
+  pack.ps1 refuses to pack if they differ.
+
+## Build, test, pack
+
+Run pack.ps1 from PowerShell, not Bash (Bash mangles `H:\...` paths):
+
+```
+scripts\pack.ps1 -SPTPath <SPT root>            # build, test, check references, zip
+scripts\pack.ps1 -SPTPath <SPT root> -Install   # also copy the DLL into that install
+```
+
+- main needs an SPT 4.1 root (`BepInEx\core\BepInEx.dll`). On the work laptop that is `C:\HUH`.
+- spt-5.0 needs an SPT 5 root that has been launched once (`BepInEx\interop\Assembly-CSharp.dll`).
+  The work laptop has no SPT 5 install, so 2.x can only be built on the other machine.
+- The zip lands in `releases\` (git-ignored) and holds only `BepInEx\plugins\BetterBepInEx.dll`.
+  Never put a README in a release zip.
+- Tests: tests/BetterBepInEx.Tests (xUnit, net10.0) cover the Unity-free code in
+  src/BetterBepInEx/Core. On spt-5.0 the test project does not build (Core\Hotkeys.cs uses
+  `KeyCode`).
+
+## Releasing
+
+- Releases go straight to the branch plus a tag (`v1.1.0`, `v2.0.0`) and a GitHub release with
+  the zip attached. Untested builds have usually gone out as pre-releases; the user decides.
+- Release notes: short bold-led bullets, credit the reporter, end with
+  `**Install:** unzip into your SPT folder, replacing the old BetterBepInEx.dll. Client only.`
+- The Forge upload is done by the user. MOD-PAGE.md is the Forge page text; README.md is GitHub's.
+- Multi-line commit messages and release notes: use Bash with `git commit -F` /
+  `gh release create --notes-file`. PowerShell 5.1 splits them into separate arguments.
+
+## How the menu is put together
+
+- MenuWindow.cs: window, sidebar, status bar, input routing. MenuWindow.Pages.cs: a mod's page and
+  its rows. MenuWindow.Fields.cs: the controls (switches, sliders, edit fields, keybinds, colours).
+- SettingsModel.cs reads every ConfigEntry into `Row`s; `RowKind` picks the control.
+- Edit fields keep a buffer (`_editingRow`/`_editBuffer`) and write on Enter or when focus leaves
+  (`CommitEdit`), never per keystroke: BepInEx saves the whole .cfg on each change.
+- Sliders (`DrawRange`) are drawn by hand. A drag is one undo group, the .cfg is saved once on
+  release, and the setting follows the thumb only when it rests (`SlideApplyAfter`), because some
+  mods rebuild things on every change.
+- Sliders with `ShowRangeAsPercent` show their number as a percent of the range in the same edit
+  field; typed `40` or `40%` is converted back to the range in `CommitEdit` (since 1.1.0 / 2.0.0).
+
+## State (2026-12-21)
+
+- 1.1.0 (typed percent on percent sliders) is released on GitHub as the latest release.
+- spt-5.0 has the same change (commit 82f74e0) but the v2.0.0 release zip and tag are still the
+  build from before it. To update: on the machine with SPT 5, pull spt-5.0, run pack.ps1, replace
+  `BetterBepInEx_V2.0.0-SPT5.0.zip` on the v2.0.0 release and move the tag to the new commit.
+  That build is also the first compile of the change on 5.0.
+- Neither 1.1.0 nor the 5.0 change has been tried in game.
+- Deferred: a per-row Ignore/Unignore button (sp-mod.com issue #4, Antimen777 offered a PR).
