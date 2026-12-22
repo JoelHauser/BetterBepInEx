@@ -59,12 +59,34 @@ scripts\pack.ps1 -SPTPath <SPT root> -Install   # also copy the DLL into that in
 - Sliders with `ShowRangeAsPercent` show their number as a percent of the range in the same edit
   field; typed `40` or `40%` is converted back to the range in `CommitEdit` (since 1.1.0 / 2.0.0).
 
-## State (2026-12-21)
+## Menu styles (spt-5.0 only, since 2.2.0)
+
+Look > "Menu style" picks the look. All three have the same features.
+
+- **Classic** (default): the look from 2.0.0.
+- **Refined (preview)**: Classic's layout with softer styles. Skin.Refined.cs, MenuWindow.Refined.cs.
+- **Tarkov (preview)**: its own layout, with tabs along the top, one-line rows and a panel for the
+  setting under the mouse. Skin.Tarkov.cs, MenuWindow.Tarkov.cs. "Highlight color" is used only here.
+
+`Refined` in the code is true for any style but Classic; `Tarkov` is checked before it.
+
+**The redesign is still open. The user dislikes both new styles.** Don't release, port or polish
+them, and ask before removing either.
+
+- The brief: every feature stays as it is, only the look changes; refined and polished, not bland;
+  an F12 option that can be tested; colours the user can customize.
+- Classic: "just looks bland". Refined: "too bubbly", "a bit mac like". A flat Windows-like style:
+  "looks much worse" (removed). Tarkov: picked from a mockup, then disliked once built, no reason given.
+- Before building another, find out what puts the user off and which menus they like.
+
+## State (2026-12-22)
 
 - 1.1.0 (typed percent on percent sliders) is released on GitHub as the latest release.
 - spt-5.0 has the same change (commit 82f74e0) but the v2.0.0 release zip and tag are still the
   build from before it. To update: on the machine with SPT 5, pull spt-5.0, run pack.ps1, replace
   `BetterBepInEx_V2.0.0-SPT5.0.zip` on the v2.0.0 release and move the tag to the new commit.
-  That build is also the first compile of the change on 5.0.
 - Neither 1.1.0 nor the 5.0 change has been tried in game.
+- 2.2.0 is on spt-5.0, not released: the menu styles above, the typed percent, and a fix for tooltips
+  staying on the mouse (`ClearTooltip`, all styles). It compiles on 5.0 and passes the offline checks;
+  the tooltip fix is not confirmed in game and is not on main.
 - Deferred: a per-row Ignore/Unignore button (sp-mod.com issue #4, Antimen777 offered a PR).

@@ -60,18 +60,20 @@ namespace BetterBepInEx
         public MenuTheme Theme;
         public Color Accent;
         public Color Header;
+        public Color Highlight;
         public float TextScale;
         public bool Compact;
+        public MenuStyle Style;
 
         public bool SameAs(SkinOptions other)
         {
-            return Theme == other.Theme && UMath.Eq(Accent, other.Accent) && UMath.Eq(Header, other.Header) && SameSize(other);
+            return Theme == other.Theme && UMath.Eq(Accent, other.Accent) && UMath.Eq(Header, other.Header) && UMath.Eq(Highlight, other.Highlight) && SameSize(other);
         }
 
         /// <summary>True when everything that sizes text and rows matches; the rest are colours.</summary>
         public bool SameSize(SkinOptions other)
         {
-            return UMath.Approximately(TextScale, other.TextScale) && Compact == other.Compact;
+            return UMath.Approximately(TextScale, other.TextScale) && Compact == other.Compact && Style == other.Style;
         }
     }
 
@@ -86,7 +88,7 @@ namespace BetterBepInEx
     /// The skin is a copy of the default one with every style restyled, so the stock drawer's
     /// fields (drawn inside this menu for mods with custom drawers) pick it up too.
     /// </summary>
-    internal sealed class Skin
+    internal sealed partial class Skin
     {
         // The palette. Static so drawing code anywhere can use it; set by ApplyPalette at the
         // start of every Build, from the theme and accent colour chosen in the settings.
@@ -131,13 +133,23 @@ namespace BetterBepInEx
         /// </summary>
         public float T(float v) => UMath.Round(v * Scale * Options.TextScale);
 
-        public void Build(float scale, Font font, SkinOptions options)
+        public void Build(float scale, Font font, Font headFont, SkinOptions options)
         {
             Destroy();
             Scale = scale;
             _font = font;
+            HeadFont = headFont;
             Options = options;
             ApplyPalette(options.Theme, options.Accent, options.Header);
+            if (Tarkov)
+            {
+                TarkovPalette(options.Theme, options.Header, options.Highlight);
+            }
+            else if (Refined)
+            {
+                RefinePalette(options.Theme);
+            }
+            ClassicSizes();
             bool compact = options.Compact;
 
             GuiSkin = Object.Instantiate(GUI.skin);
@@ -444,6 +456,17 @@ namespace BetterBepInEx
             SliderThumb.hover.background = Circle(UMath.Lerp(Accent, UMath.ColorWhite, 0.25f), 16);
             SliderThumb.active.background = Circle(UMath.Lerp(Accent, UMath.ColorWhite, 0.45f), 16);
 
+            NavFilter = SidebarFilter;
+            NavInset = U(12);
+            if (Refined)
+            {
+                Refine();
+            }
+            if (Tarkov)
+            {
+                Tarkovise();
+            }
+
             // ---------------------------------------------------------------- fallback skin
             // What every control falls back to, including the stock drawer's.
             GuiSkin.label = Label;
@@ -462,6 +485,10 @@ namespace BetterBepInEx
             GuiSkin.verticalScrollbar.margin = Offset(U(4), U(2), U(2), U(2));
             GuiSkin.verticalScrollbarThumb = Make(null, Rounded(ScrollThumb, 3, null), 3);
             GuiSkin.verticalScrollbarThumb.fixedWidth = U(6);
+            if (Tarkov)
+            {
+                Flat(GuiSkin.verticalScrollbarThumb, ScrollThumb);
+            }
             GuiSkin.verticalScrollbarUpButton = GUIStyle.none;
             GuiSkin.verticalScrollbarDownButton = GUIStyle.none;
             GuiSkin.horizontalScrollbar = GUIStyle.none;
@@ -482,10 +509,10 @@ namespace BetterBepInEx
             {
                 FitCorners(s, s.fixedHeight > 0f ? s.fixedHeight : s.CalcHeight(SampleText, 1000f), 0f);
             }
-            FitCorners(TrackOn, U(24), 0f);
-            FitCorners(TrackOff, U(24), 0f);
-            FitCorners(SliderTrack, U(6), U(6));
-            FitCorners(SliderFill, U(6), U(6));
+            FitCorners(TrackOn, HeadSwitchH, 0f);
+            FitCorners(TrackOff, HeadSwitchH, 0f);
+            FitCorners(SliderTrack, TrackH, TrackH);
+            FitCorners(SliderFill, TrackH, TrackH);
             FitCorners(GuiSkin.horizontalSlider, U(6), 0f);
             FitCorners(GuiSkin.verticalScrollbarThumb, float.MaxValue, U(6));
             _refitted.Clear();

@@ -236,7 +236,8 @@ namespace BetterBepInEx
             // "Recently opened" re-sorts here, not on each click, so the list holds still while in use.
             _sortDirty = true;
             Passive = false;
-            _alpha = 1f;
+            // The new looks fade in, over about a sixth of a second.
+            _alpha = _plugin.Style.Value != MenuStyle.Classic ? 0f : 1f;
             _focusSearch = true;
             _focusWindow = true;
             _rectLoaded = false;
@@ -272,14 +273,18 @@ namespace BetterBepInEx
                 Theme = _plugin.Theme.Value,
                 Accent = _plugin.AccentColor.Value,
                 Header = _plugin.HeaderColor.Value,
+                Highlight = _plugin.HighlightColor.Value,
                 TextScale = UMath.Clamp(_plugin.TextSize.Value, 0.7f, 1.6f),
                 Compact = _plugin.CompactRows.Value,
+                Style = _plugin.Style.Value,
             };
-            bool resized = _skin.GuiSkin == null || !UMath.Approximately(_skin.Scale, scale) || _skin.Font != font || !_skin.Options.SameSize(options);
+            Font headFont = _plugin.HeadingFontAsset();
+            bool resized = _skin.GuiSkin == null || !UMath.Approximately(_skin.Scale, scale) || _skin.Font != font || _skin.HeadFont != headFont || !_skin.Options.SameSize(options);
             if (resized || !_skin.Options.SameAs(options))
             {
-                _skin.Build(scale, font, options);
+                _skin.Build(scale, font, headFont, options);
                 _countLabels.Clear();
+                _shortened.Clear();
                 // The listed blocks hold the old skin's heading styles; rebuild them with the new.
                 _listStamp++;
                 // A colour alone leaves every height as it was. Measuring again would draw the rows
@@ -450,17 +455,29 @@ namespace BetterBepInEx
             GUI.color = new Color { r = 1f, g = 1f, b = 1f, a = _alpha };
             try
             {
+                ClearTooltip();
                 _focusedName = GUIUtility.keyboardControl == 0 ? string.Empty : GUI.GetNameOfFocusedControl();
+
+                if (Tarkov)
+                {
+                    DrawTarkovWindow();
+                    return;
+                }
 
                 float titleHeight = _skin.T(34) + U(26);
                 float statusHeight = _skin.T(30);
                 float sidebarWidth = UMath.Clamp(U(260), U(170), UMath.Width(_rect) * 0.32f);
 
+                if (Event.current.type == EventType.Repaint && Refined)
+                {
+                    DrawChrome(titleHeight, sidebarWidth, statusHeight);
+                }
+
                 GUILayout.BeginArea(new Rect(0, 0, UMath.Width(_rect), titleHeight), _skin.TitleBar);
                 DrawTitleBar();
                 GUILayout.EndArea();
 
-                if (Event.current.type == EventType.Repaint)
+                if (Event.current.type == EventType.Repaint && !Refined)
                 {
                     _skin.Fill(new Rect(1, titleHeight - 1, UMath.Width(_rect) - 2, 1), Skin.Divider);
                     _skin.Fill(new Rect(sidebarWidth, titleHeight, 1, UMath.Height(_rect) - titleHeight - U(10)), Skin.Divider);
@@ -573,7 +590,7 @@ namespace BetterBepInEx
             GUILayout.Label(TitleLabel, _skin.Title, Opts(Opt.NoExpandHeight, _skin.T(34)));
             GUILayout.Space(U(20));
 
-            string typed = SearchBox(SearchControl, _search, SearchHint, _skin.SearchField, out bool cleared, Opts(Opt.SearchWidth, U(180), U(560)));
+            string typed = SearchBox(SearchControl, _search, Refined ? RefinedSearchHint : SearchHint, _skin.SearchField, out bool cleared, Opts(Opt.SearchWidth, U(180), U(560)));
             if (typed != _search)
             {
                 SetSearch(typed);
@@ -595,19 +612,23 @@ namespace BetterBepInEx
 
             GUI.enabled = _model.History.CanUndo;
             UndoLabel.tooltip = UndoTip();
-            if (GUILayout.Button(UndoLabel, _skin.Ghost, Opts(Opt.NoExpandHeight, _skin.T(34))))
+            UndoBare.tooltip = UndoLabel.tooltip;
+            if (Refined ? GlyphButton(UndoLabel, UndoBare, _skin.UndoIcon, _skin.IconButton)
+                : GUILayout.Button(UndoLabel, _skin.Ghost, Opts(Opt.NoExpandHeight, _skin.T(34))))
             {
                 Undo();
             }
             GUI.enabled = _model.History.CanRedo;
             RedoLabel.tooltip = RedoTip();
-            if (GUILayout.Button(RedoLabel, _skin.Ghost, Opts(Opt.NoExpandHeight, _skin.T(34))))
+            RedoBare.tooltip = RedoLabel.tooltip;
+            if (Refined ? GlyphButton(RedoLabel, RedoBare, _skin.RedoIcon, _skin.IconButton)
+                : GUILayout.Button(RedoLabel, _skin.Ghost, Opts(Opt.NoExpandHeight, _skin.T(34))))
             {
                 Redo();
             }
             GUI.enabled = true;
             GUILayout.Space(U(6));
-            if (GUILayout.Button(CloseLabel, _skin.IconButton))
+            if (GlyphButton(CloseLabel, CloseBare, _skin.CloseIcon, _skin.CloseButton))
             {
                 _stock.DisplayingWindow = false;
             }
@@ -628,7 +649,11 @@ namespace BetterBepInEx
         private string SearchBox(string control, string text, GUIContent hint, GUIStyle style, out bool cleared, params GUILayoutOption[] options)
         {
             _fieldContent.text = text;
-            Rect field = GUILayoutUtility.GetRect(_fieldContent, style, options);
+            return SearchBoxAt(GUILayoutUtility.GetRect(_fieldContent, style, options), control, text, hint, style, out cleared);
+        }
+
+        private string SearchBoxAt(Rect field, string control, string text, GUIContent hint, GUIStyle style, out bool cleared)
+        {
             Rect clear = new Rect(UMath.XMax(field) - UMath.Height(field), UMath.Y(field), UMath.Height(field), UMath.Height(field));
             // Before the field, so the click reaches it first; drawn after it, so it shows on top.
             // A zero rect while empty: the button is always called, so the controls never change.
@@ -639,10 +664,15 @@ namespace BetterBepInEx
             {
                 float icon = UMath.Min(U(16), UMath.Height(field) - U(8));
                 _skin.Fill(new Rect(UMath.X(field) + style.padding.left - icon - U(8), UMath.Y(field) + (UMath.Height(field) - icon) / 2f, icon, icon), Skin.MutedColor, _skin.SearchIcon);
-                if (text.Length == 0 && _focusedName != control)
+                // Tarkov keeps the hint until something is typed: the menu opens with this box focused.
+                if (text.Length == 0 && (Tarkov || _focusedName != control))
                 {
                     _skin.Muted.Draw(new Rect(UMath.X(field) + style.padding.left - U(2), UMath.Y(field), UMath.Width(field) - style.padding.left, UMath.Height(field)),
                         hint, false, false, false, false);
+                    if (Refined && control == SearchControl)
+                    {
+                        DrawSearchShortcut(field);
+                    }
                 }
                 else if (text.Length > 0)
                 {
@@ -667,8 +697,8 @@ namespace BetterBepInEx
             }
             if (Event.current.type == EventType.Repaint)
             {
-                float h = U(24);
-                float w = U(40);
+                float h = _skin.HeadSwitchH;
+                float w = _skin.HeadSwitchW;
                 Rect pill = new Rect(UMath.XMax(r) - U(12) - w, UMath.Y(r) + UMath.Round((UMath.Height(r) - h) / 2f), w, h);
                 DrawPill(pill, on, AdvancedLabel, UMath.Contains(r, Event.current.mousePosition));
             }
@@ -798,13 +828,24 @@ namespace BetterBepInEx
         private void DrawSidebar()
         {
             EventType type = Event.current.type;
-            string typed = SearchBox(ModFilterControl, _modFilter, ModFilterHint, _skin.SidebarFilter, out _, Expand);
+            string typed = SearchBox(ModFilterControl, _modFilter, ModFilterHint, _skin.NavFilter, out _, Expand);
             if (typed != _modFilter)
             {
                 _modFilter = typed;
                 _modFilterQuery = new SearchQuery(typed);
             }
-            GUILayout.Space(U(6));
+            if (Tarkov)
+            {
+                if (type == EventType.Repaint)
+                {
+                    Rect box = GUILayoutUtility.GetLastRect();
+                    _skin.Fill(new Rect(UMath.X(box), UMath.YMax(box) - _skin.Line, UMath.Width(box), _skin.Line), Skin.CellLine);
+                }
+            }
+            else
+            {
+                GUILayout.Space(U(6));
+            }
 
             if (_sideItemHeight <= 0f)
             {
@@ -824,9 +865,12 @@ namespace BetterBepInEx
                 _listMovedAt = Time.realtimeSinceStartup;
             }
 
-            SidebarItem(PageChanged, "Changed settings", _model.ChangedCount, _skin.Badge);
-            int conflicts = _model.ConflictGroups.Count;
-            SidebarItem(PageKeybinds, "Keybinds", conflicts > 0 ? conflicts : 0, _skin.BadgeDanger);
+            // Tabs along the top in Tarkov.
+            if (!Tarkov)
+            {
+                SidebarItem(PageChanged, "Changed settings", _model.ChangedCount, _skin.Badge);
+                SidebarItem(PageKeybinds, "Keybinds", _model.ConflictGroups.Count, _skin.BadgeDanger);
+            }
 
             if (_sideFavorites.Count > 0)
             {
@@ -1001,7 +1045,7 @@ namespace BetterBepInEx
         {
             Rect slot = GUILayoutUtility.GetRect(1f, SideItemStep, GUIStyle.none, Expand);
             Rect r = new Rect(UMath.X(slot), UMath.Y(slot), UMath.Width(slot), _sideItemHeight);
-            if (selected && Event.current.type == EventType.Repaint)
+            if (selected && Event.current.type == EventType.Repaint && !Refined)
             {
                 _skin.SidebarSelected.Draw(r, false, false, false, false);
             }
@@ -1012,6 +1056,11 @@ namespace BetterBepInEx
                 return clicked;
             }
             bool hover = !ListMoving && UMath.Contains(r, Event.current.mousePosition);
+            if (Refined)
+            {
+                PaintSidebarLine(r, label, selected, count, badgeStyle, dimmed, own, hover);
+                return clicked;
+            }
             if (hover && !selected)
             {
                 // Drawn here rather than by the button, so it waits while the list scrolls.
@@ -1052,6 +1101,7 @@ namespace BetterBepInEx
             _page = page;
             if (!page.StartsWith("@", StringComparison.Ordinal))
             {
+                _lastMod = page;
                 NoteOpened(page);
             }
         }
@@ -1102,6 +1152,24 @@ namespace BetterBepInEx
         private void DrawStatusBar()
         {
             GUILayout.BeginHorizontal();
+            DrawStatusMessage();
+            GUILayout.FlexibleSpace();
+            if (Refined)
+            {
+                DrawRefinedStatus();
+            }
+            else
+            {
+                GUILayout.Label(CountedLabel("mods  ", _model.Pages.Count, 2), _skin.Status, NoExpand);
+                GUILayout.Label(CountedLabel("settings  ", _model.AllRows.Count, 3), _skin.Status, NoExpand);
+                GUILayout.Label(CountedLabel("changed  ", _model.ChangedCount, 4), _skin.Status, NoExpand);
+            }
+            GUILayout.Space(U(18));
+            GUILayout.EndHorizontal();
+        }
+
+        private void DrawStatusMessage()
+        {
             if (_status != null && Time.realtimeSinceStartup - _statusTime < 8f)
             {
                 // SPT 5: GUIStyleState.textColor's getter is an icall the loader can't resolve; restore the known colour instead.
@@ -1109,12 +1177,6 @@ namespace BetterBepInEx
                 GUILayout.Label(_status, _skin.Status);
                 _skin.Status.normal.textColor = Skin.MutedColor;
             }
-            GUILayout.FlexibleSpace();
-            GUILayout.Label(CountedLabel("mods  ", _model.Pages.Count, 2), _skin.Status, NoExpand);
-            GUILayout.Label(CountedLabel("settings  ", _model.AllRows.Count, 3), _skin.Status, NoExpand);
-            GUILayout.Label(CountedLabel("changed  ", _model.ChangedCount, 4), _skin.Status, NoExpand);
-            GUILayout.Space(U(18));
-            GUILayout.EndHorizontal();
         }
 
         private void SetStatus(string text, bool error = false)
@@ -1152,6 +1214,61 @@ namespace BetterBepInEx
         private string _tipPending;
         private float _tipSince;
 
+        private bool _tooltipStuck;
+        private bool _tooltipWarned;
+        private string _tipSeen;
+        private Vector2 _tipSeenAt;
+
+        /// <summary>
+        /// Before the window draws: forgets the last frame's tooltip. Unity keeps the last one it was
+        /// given, so a tooltip followed the mouse after it had left what it belonged to.
+        /// </summary>
+        private void ClearTooltip()
+        {
+            if (Event.current.type != EventType.Repaint)
+            {
+                return;
+            }
+            _tooltipStuck = true;
+            try
+            {
+                GUI.tooltip = string.Empty;
+                _tooltipStuck = !string.IsNullOrEmpty(HoveredTooltip());
+            }
+            catch (Exception e)
+            {
+                WarnTooltip(e.Message);
+            }
+            if (_tooltipStuck)
+            {
+                WarnTooltip("it stays set");
+            }
+        }
+
+        private void WarnTooltip(string why)
+        {
+            if (!_tooltipWarned)
+            {
+                _tooltipWarned = true;
+                BetterBepInExPlugin.Logger.LogWarning("Could not clear the last tooltip (" + why + "); hiding it once the mouse moves off instead.");
+            }
+        }
+
+        /// <summary>The tooltip under the mouse. Not GUI.tooltip, which falls back to the focused control's, wherever the mouse is.</summary>
+        private static string HoveredTooltip() => GUI.mouseTooltip;
+
+        /// <summary>Only when clearing does not work: the same tooltip, and the mouse well away from where it first came up.</summary>
+        private bool TooltipLeftBehind(string tip)
+        {
+            Vector2 mouse = Event.current.mousePosition;
+            if (tip != _tipSeen)
+            {
+                _tipSeen = tip;
+                _tipSeenAt = mouse;
+            }
+            return _tooltipStuck && UMath.Magnitude(UMath.Sub(mouse, _tipSeenAt)) > U(48);
+        }
+
         private void DrawTooltip()
         {
             if (Event.current.type != EventType.Repaint)
@@ -1160,9 +1277,9 @@ namespace BetterBepInEx
             }
             // Shown once the cursor rests, and never while the list scrolls under it: otherwise
             // every setting name it crosses flashes its description up.
-            string tip = GUI.tooltip;
+            string tip = HoveredTooltip();
             float now = Time.realtimeSinceStartup;
-            if (string.IsNullOrEmpty(tip) || ListMoving)
+            if (string.IsNullOrEmpty(tip) || ListMoving || TooltipLeftBehind(tip))
             {
                 _tipPending = null;
                 return;
@@ -1335,11 +1452,16 @@ namespace BetterBepInEx
         /// arms the button for four seconds and relabels it "<paramref name="armedPrefix"/>N?"; the
         /// second does it. The armed label is only made while armed.
         /// </summary>
-        private bool Confirm(object key, string label, string armedPrefix, int count, int slot, GUIStyle style, params GUILayoutOption[] options)
+        private bool Confirm(object key, string label, string armedPrefix, int count, int slot, GUIStyle style, Texture2D icon, params GUILayoutOption[] options)
         {
             bool armed = Equals(_confirmKey, key) && Time.realtimeSinceStartup - _confirmTime < 4f;
             GUIContent content = armed ? CountedLabel(armedPrefix, count, slot, "?") : Cached(label);
-            if (!GUILayout.Button(content, armed ? _skin.ButtonDanger : style, options))
+            bool clicked = GUILayout.Button(content, armed ? _skin.ButtonDanger : style, options);
+            if (!armed)
+            {
+                LabelIcon(icon, U(10), Skin.Danger);
+            }
+            if (!clicked)
             {
                 return false;
             }

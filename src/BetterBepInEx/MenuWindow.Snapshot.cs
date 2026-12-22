@@ -381,7 +381,7 @@ namespace BetterBepInEx
             {
                 case RowKind.Bool:
                     _switchAnim.Remove(SnapshotPillKey);
-                    DrawPill(new Rect(UMath.XMax(value) - U(46), mid, U(46), U(26)), row.Setting.Get() is bool b && b, SnapshotPillKey, false);
+                    DrawPill(new Rect(UMath.XMax(value) - _skin.SwitchW, mid, _skin.SwitchW, _skin.SwitchH), row.Setting.Get() is bool b && b, SnapshotPillKey, false);
                     _switchAnim.Remove(SnapshotPillKey);
                     break;
                 case RowKind.Color:
@@ -500,7 +500,7 @@ namespace BetterBepInEx
             switch (row.Kind)
             {
                 case RowKind.Bool:
-                    valueH = U(26);
+                    valueH = _skin.SwitchH;
                     break;
                 case RowKind.Range:
                 case RowKind.Number:

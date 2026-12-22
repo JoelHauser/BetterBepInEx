@@ -113,7 +113,13 @@ namespace BetterBepInEx
             bool value = row.Setting.Get() is bool b && b;
             GUILayout.BeginHorizontal();
             GUILayout.FlexibleSpace();
-            Rect r = GUILayoutUtility.GetRect(U(46), U(26), Opts(Opt.Size, U(46), U(26)));
+            float slotH = Tarkov ? _skin.ControlH : _skin.SwitchH;
+            Rect r = GUILayoutUtility.GetRect(_skin.SwitchW, slotH, Opts(Opt.Size, _skin.SwitchW, slotH));
+            if (Tarkov)
+            {
+                // Drawn smaller than the line it is centred on.
+                r = new Rect(UMath.X(r), UMath.Y(r) + UMath.Round((slotH - _skin.SwitchH) / 2f), _skin.SwitchW, _skin.SwitchH);
+            }
             if (GUI.Button(r, GUIContent.none, GUIStyle.none))
             {
                 _model.Write(row, !value);
@@ -129,6 +135,11 @@ namespace BetterBepInEx
         /// <summary>The pill switch's look, on Repaint: track, accent fill fading in, and the sliding knob.</summary>
         private void DrawPill(Rect r, bool value, object key, bool hover)
         {
+            if (Tarkov)
+            {
+                DrawSegments(r, value, hover);
+                return;
+            }
             float target = value ? 1f : 0f;
             if (!_switchAnim.TryGetValue(key, out float t))
             {
@@ -145,11 +156,16 @@ namespace BetterBepInEx
                 _skin.TrackOn.Draw(r, false, false, false, false);
                 GUI.color = old;
             }
-            float inset = UMath.Max(2f, UMath.Round(UMath.Height(r) * 0.12f));
+            float inset = UMath.Max(2f, UMath.Round(UMath.Height(r) * (Refined ? 0.18f : 0.12f)));
             float knob = UMath.Height(r) - inset * 2f;
             float x = UMath.X(r) + inset + t * (UMath.Width(r) - knob - inset * 2f);
             Color knobColor = UMath.Lerp(new Color { r = 0.8f, g = 0.82f, b = 0.85f, a = 1f }, UMath.ColorWhite, t);
-            if (hover)
+            if (Refined)
+            {
+                // Dark on the lit track, light on the unlit one: it reads on any accent colour.
+                knobColor = UMath.Lerp(hover ? Skin.TextColor : Skin.MutedColor, Skin.AccentText, t);
+            }
+            else if (hover)
             {
                 knobColor = UMath.ColorWhite;
             }
@@ -171,7 +187,7 @@ namespace BetterBepInEx
             float current = ToFloat(value);
 
             GUILayout.BeginHorizontal();
-            Rect r = GUILayoutUtility.GetRect(U(80), U(30), _skin.Slider, Expand);
+            Rect r = GUILayoutUtility.GetRect(U(80), _skin.Slider.fixedHeight, _skin.Slider, Expand);
             float thumb = _skin.SliderThumb.fixedWidth;
             float left = UMath.X(r) + thumb / 2f;
             float width = UMath.Max(1f, UMath.Width(r) - thumb);
@@ -210,7 +226,7 @@ namespace BetterBepInEx
             {
                 float shown = sliding ? _slideValue : current;
                 float frac = max > min ? UMath.Clamp01((shown - min) / (max - min)) : 0f;
-                float trackHeight = U(6);
+                float trackHeight = _skin.TrackH;
                 Rect track = new Rect(left, UMath.Y(r) + (UMath.Height(r) - trackHeight) / 2f, width, trackHeight);
                 Color old = GUI.color;
                 if (!GUI.enabled)
@@ -613,7 +629,14 @@ namespace BetterBepInEx
             }
             if (Event.current.type == EventType.Repaint)
             {
-                _skin.KeyPlus.Draw(new Rect(UMath.XMax(r) - U(26), UMath.Y(r), U(18), UMath.Height(r)), ArrowLabel, false, false, false, false);
+                if (Refined)
+                {
+                    DrawIcon(_skin.ChevronIcon, UMath.XMax(r) - U(10) - _skin.IconSize, r, open ? Skin.Accent : Skin.MutedColor, Skin.TextColor);
+                }
+                else
+                {
+                    _skin.KeyPlus.Draw(new Rect(UMath.XMax(r) - U(26), UMath.Y(r), U(18), UMath.Height(r)), ArrowLabel, false, false, false, false);
+                }
             }
         }
 
@@ -709,7 +732,13 @@ namespace BetterBepInEx
                 popup.Scroll = GUILayout.BeginScrollView(popup.Scroll, false, false, GUIStyle.none, GUI.skin.verticalScrollbar, GUIStyle.none);
                 for (int i = 0; i < popup.Labels.Length; i++)
                 {
-                    if (GUILayout.Button(popup.Labels[i], i == popup.Selected ? _skin.PopupItemActive : _skin.PopupItem, Expand))
+                    bool picked = GUILayout.Button(popup.Labels[i], i == popup.Selected ? _skin.PopupItemActive : _skin.PopupItem, Expand);
+                    if (Refined && !Tarkov && i == popup.Selected && Event.current.type == EventType.Repaint)
+                    {
+                        Rect item = GUILayoutUtility.GetLastRect();
+                        DrawIcon(_skin.CheckIcon, UMath.XMax(item) - U(8) - _skin.IconSize, item, Skin.Accent, Skin.Accent);
+                    }
+                    if (picked)
                     {
                         ClosePopup();
                         popup.OnPick(i);
@@ -780,6 +809,11 @@ namespace BetterBepInEx
         /// </summary>
         private void DrawKeybind(Row row)
         {
+            if (Tarkov)
+            {
+                DrawTarkovKeybind(row);
+                return;
+            }
             object value = row.Setting.Get();
             bool capturing = _capturing == row;
             GUIContent[] caps = KeyCaps(row, value);
@@ -800,7 +834,7 @@ namespace BetterBepInEx
             }
             if (caps.Length > 0 && !capturing && !row.IsMenuHotkey)
             {
-                if (GUILayout.Button(UnbindLabel, _skin.IconButton))
+                if (GlyphButton(UnbindLabel, UnbindBare, _skin.CloseIcon, _skin.IconButton))
                 {
                     _model.Write(row, row.Kind == RowKind.Shortcut ? Hotkeys.Empty(row.Setting.SettingType) : KeyCode.None);
                 }
@@ -1058,9 +1092,14 @@ namespace BetterBepInEx
         {
             Color color = row.Setting.Get() is Color c ? c : UMath.ColorWhite;
             bool expanded = _expandedColors.Contains(row);
+            float swatchH = Tarkov ? _skin.ControlH : U(30);
             GUILayout.BeginHorizontal();
+            if (Tarkov)
+            {
+                GUILayout.FlexibleSpace();
+            }
             // The swatch is the button that opens the channel sliders: it is what players click.
-            Rect swatch = GUILayoutUtility.GetRect(U(40), U(30), Opts(Opt.Size, U(40), U(30)));
+            Rect swatch = GUILayoutUtility.GetRect(U(40), swatchH, Opts(Opt.Size, U(40), swatchH));
             if (GUI.Button(swatch, expanded ? SwatchCloseLabel : SwatchOpenLabel, GUIStyle.none))
             {
                 if (!_expandedColors.Remove(row))
@@ -1071,10 +1110,25 @@ namespace BetterBepInEx
             }
             if (Event.current.type == EventType.Repaint)
             {
+                if (Tarkov)
+                {
+                    float slim = UMath.Round((UMath.Height(swatch) - U(18)) / 2f);
+                    swatch = new Rect(UMath.X(swatch), UMath.Y(swatch) + slim, UMath.Width(swatch), UMath.Height(swatch) - slim * 2f);
+                }
                 float edge = expanded ? UMath.Max(2f, U(2)) : 1f;
                 Color border = expanded ? Skin.Accent : UMath.Contains(swatch, Event.current.mousePosition) ? Skin.InputHoverBorder : Skin.InputBorder;
-                _skin.Fill(swatch, border);
-                _skin.Fill(new Rect(UMath.X(swatch) + edge, UMath.Y(swatch) + edge, UMath.Width(swatch) - edge * 2, UMath.Height(swatch) - edge * 2), new Color { r = color.r, g = color.g, b = color.b, a = 1f });
+                Rect inside = new Rect(UMath.X(swatch) + edge, UMath.Y(swatch) + edge, UMath.Width(swatch) - edge * 2, UMath.Height(swatch) - edge * 2);
+                Color solid = new Color { r = color.r, g = color.g, b = color.b, a = 1f };
+                if (Refined)
+                {
+                    _skin.Tint(_skin.Swatch, swatch, border);
+                    _skin.Tint(_skin.Swatch, inside, solid);
+                }
+                else
+                {
+                    _skin.Fill(swatch, border);
+                    _skin.Fill(inside, solid);
+                }
             }
             GUILayout.Space(U(6));
 
@@ -1087,7 +1141,7 @@ namespace BetterBepInEx
             bool focused = _focusedName == row.ControlName;
             string shown = focused && _colorEditRow == row ? _colorEditBuffer : hex;
             GUI.SetNextControlName(row.ControlName);
-            string typed = GUILayout.TextField(shown, _skin.TextField, Expand);
+            string typed = GUILayout.TextField(shown, _skin.TextField, Tarkov ? W(_skin.T(112)) : Expand);
             if (typed != shown)
             {
                 _colorEditRow = row;
@@ -1126,9 +1180,9 @@ namespace BetterBepInEx
             if (Event.current.type == EventType.Repaint)
             {
                 float thumb = _skin.SliderThumb.fixedWidth;
-                Rect track = new Rect(UMath.X(r) + thumb / 2f, UMath.Y(r) + (UMath.Height(r) - U(6)) / 2f, UMath.Width(r) - thumb, U(6));
+                Rect track = new Rect(UMath.X(r) + thumb / 2f, UMath.Y(r) + (UMath.Height(r) - _skin.TrackH) / 2f, UMath.Width(r) - thumb, _skin.TrackH);
                 _skin.SliderTrack.Draw(track, false, false, false, false);
-                _skin.SliderFill.Draw(new Rect(UMath.X(track), UMath.Y(track), UMath.Max(U(6), UMath.Width(track) * value), UMath.Height(track)), false, false, false, false);
+                _skin.SliderFill.Draw(new Rect(UMath.X(track), UMath.Y(track), UMath.Max(_skin.TrackH, UMath.Width(track) * value), UMath.Height(track)), false, false, false, false);
             }
             float v = GUI.HorizontalSlider(r, value, 0f, 1f, _skin.Slider, _skin.SliderThumb);
             GUILayout.Label(CountLabel(UMath.RoundToInt(v * 255f)), _skin.Small, W(U(32)));

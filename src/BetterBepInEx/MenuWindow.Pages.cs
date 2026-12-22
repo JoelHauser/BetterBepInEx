@@ -139,6 +139,10 @@ namespace BetterBepInEx
             if (subtitle != null)
             {
                 GUILayout.Label(subtitle, _skin.PageSubtitle);
+                if (Tarkov && Event.current.type == EventType.Repaint)
+                {
+                    _headerHeight = UMath.YMax(GUILayoutUtility.GetLastRect());
+                }
             }
         }
 
@@ -231,16 +235,22 @@ namespace BetterBepInEx
                 GUILayout.Space(U(6));
                 DrawModSearch();
             }
+            EndAtRows();
             GUILayout.EndHorizontal();
+            if (Refined && !Tarkov && Event.current.type == EventType.Repaint)
+            {
+                DrawTabLine(GUILayoutUtility.GetLastRect());
+            }
             if (modSearch && _modSearchWraps)
             {
-                GUILayout.Space(U(6));
+                GUILayout.Space(Refined ? U(14) : U(6));
                 GUILayout.BeginHorizontal();
                 DrawModSearch();
                 GUILayout.FlexibleSpace();
                 GUILayout.EndHorizontal();
             }
-            GUILayout.Space(U(6));
+            // Refined: past the line under the tabs, which the list then scrolls up to.
+            GUILayout.Space(Refined && !(modSearch && _modSearchWraps) ? U(6) + _skin.Line : U(6));
         }
 
         private bool ChipShown(int i) => _filterCounts[i] > 0 || Filters[i] == RowFilter.All || Filters[i] == _chipsFilter;
@@ -261,7 +271,12 @@ namespace BetterBepInEx
                 GUI.Button(UMath.RectZero, GUIContent.none, GUIStyle.none);
                 return false;
             }
-            return GUI.Button(GUILayoutUtility.GetRect(label, style, NoExpand), label, style);
+            Rect r = GUILayoutUtility.GetRect(label, style, NoExpand);
+            if (Refined && !Tarkov && style == _skin.FilterChipOn && Event.current.type == EventType.Repaint)
+            {
+                DrawTabMark(r);
+            }
+            return GUI.Button(r, label, style);
         }
 
         /// <summary>The mod's search box sits on the chips' line, or on a line of its own below them when they leave it too little room.</summary>
@@ -318,29 +333,20 @@ namespace BetterBepInEx
             Header(page.Title, page.Subtitle);
             GUILayout.EndVertical();
             GUILayout.Space(U(12));
-
-            bool favorite = _favorites.Contains(page.Guid);
-            if (GUILayout.Button(favorite ? FavoriteLabel : AddFavoriteLabel, favorite ? _skin.GhostOn : _skin.Ghost, NoExpand))
+            if (!Tarkov)
             {
-                ToggleFavorite(page);
+                DrawPageButtons(page);
             }
-            if (page.Website != null && GUILayout.Button(WebsiteLabel, _skin.Ghost, NoExpand))
-            {
-                Application.OpenURL(page.Website);
-            }
-            GUI.enabled = CanSnapshot(page);
-            if (GUILayout.Button(ScreenshotLabel, _skin.Ghost, NoExpand))
-            {
-                StartSnapshot(page);
-            }
-            GUI.enabled = true;
-            GUI.enabled = page.ChangedCount > 0;
-            if (Confirm(page, "Reset mod", "Reset ", page.ChangedCount, 50, _skin.GhostDanger, NoExpand))
-            {
-                ResetRows(page.Rows, "reset " + page.DisplayName);
-            }
-            GUI.enabled = true;
             GUILayout.EndHorizontal();
+            if (Tarkov && !_panel)
+            {
+                // No panel to hold them, and no room beside the title in a window that narrow.
+                GUILayout.Space(U(8));
+                GUILayout.BeginHorizontal();
+                DrawPageButtons(page);
+                GUILayout.FlexibleSpace();
+                GUILayout.EndHorizontal();
+            }
 
             // The mod's own search narrows this page's rows, counts and chips, and nothing else.
             _rowQuery = _modQuery.IsEmpty ? null : _modQuery;
@@ -352,6 +358,34 @@ namespace BetterBepInEx
             {
                 _rowQuery = null;
             }
+        }
+
+        /// <summary>Favorite, Website, Screenshot and Reset mod, on the title's line. In Tarkov they are in the panel.</summary>
+        private void DrawPageButtons(Page page)
+        {
+            bool favorite = _favorites.Contains(page.Guid);
+            if (ActionButton(favorite ? FavoriteLabel : AddFavoriteLabel, favorite ? _skin.StarOnIcon : _skin.StarIcon, favorite ? _skin.GhostOn : _skin.Ghost,
+                    favorite ? _skin.HeadButtonOn : _skin.HeadButton, favorite ? Skin.Accent : Skin.MutedColor))
+            {
+                ToggleFavorite(page);
+            }
+            if (page.Website != null && ActionButton(WebsiteLabel, _skin.LinkIcon, _skin.Ghost, _skin.HeadButton, Skin.MutedColor))
+            {
+                Application.OpenURL(page.Website);
+            }
+            GUI.enabled = CanSnapshot(page);
+            if (ActionButton(ScreenshotLabel, _skin.CameraIcon, _skin.Ghost, _skin.HeadButton, Skin.MutedColor))
+            {
+                StartSnapshot(page);
+            }
+            GUI.enabled = true;
+            GUI.enabled = page.ChangedCount > 0;
+            if (Confirm(page, "Reset mod", "Reset ", page.ChangedCount, 50, Refined ? _skin.HeadButtonDanger : _skin.GhostDanger, _skin.ResetIcon, NoExpand))
+            {
+                ResetRows(page.Rows, "reset " + page.DisplayName);
+            }
+            GUI.enabled = true;
+            EndAtRows();
         }
 
         private void DrawPageList(Page page)
@@ -410,11 +444,12 @@ namespace BetterBepInEx
             GUILayout.EndVertical();
             GUILayout.FlexibleSpace();
             GUI.enabled = _model.ChangedCount > 0;
-            if (Confirm(PageChanged, "Reset all", "Reset all ", _model.ChangedCount, 51, _skin.GhostDanger, NoExpand))
+            if (!(Tarkov && _panel) && Confirm(PageChanged, "Reset all", "Reset all ", _model.ChangedCount, 51, Refined ? _skin.HeadButtonDanger : _skin.GhostDanger, _skin.ResetIcon, NoExpand))
             {
                 ResetRows(new List<Row>(_model.ChangedRows), "reset every mod");
             }
             GUI.enabled = true;
+            EndAtRows();
             GUILayout.EndHorizontal();
 
             DrawFilterBar(_model.ChangedRows);
@@ -503,6 +538,7 @@ namespace BetterBepInEx
             _blocks.Clear();
             _listEmpty = null;
             _blocksChanged = true;
+            _inspectCheck = true;
             return true;
         }
 
@@ -648,7 +684,7 @@ namespace BetterBepInEx
             // What a row's height depends on. Show hidden and search change which rows are listed,
             // not how tall they are.
             int width = UMath.RoundToInt(_rowWidth);
-            int flags = _plugin.ShowDescriptions.Value ? 1 : 0;
+            int flags = DescriptionsInRows ? 1 : 0;
             if (width != _listWidth || flags != _listFlags)
             {
                 ResetVirtualization();
@@ -741,7 +777,7 @@ namespace BetterBepInEx
             {
                 h += _skin.Small.lineHeight;
             }
-            if (_plugin.ShowDescriptions.Value && b.Row.Description != null)
+            if (DescriptionsInRows && b.Row.Description != null)
             {
                 h += _skin.Description.lineHeight * UMath.Ceil(b.Row.Description.Length / _descCharsPerLine) + U(4);
             }
@@ -768,7 +804,7 @@ namespace BetterBepInEx
                 _headerSum += h;
                 _headerCount++;
             }
-            else if (!b.PageName && (!_plugin.ShowDescriptions.Value || b.Row.Description == null))
+            else if (!b.PageName && (!DescriptionsInRows || b.Row.Description == null))
             {
                 _plainRowSum += h;
                 _plainRowCount++;
@@ -786,6 +822,8 @@ namespace BetterBepInEx
             }
             key = _listKey ?? key;
             _scroll.TryGetValue(key, out Vector2 pos);
+
+            _overList = UMath.Contains(_listViewRect, e.mousePosition);
 
             // The wheel eases towards where it points rather than jumping a notch at a time.
             if (type == EventType.ScrollWheel && e.delta.y != 0f && UMath.Contains(_listViewRect, e.mousePosition))
@@ -887,6 +925,10 @@ namespace BetterBepInEx
             if (Event.current.type == EventType.Repaint)
             {
                 Rect r = GUILayoutUtility.GetLastRect();
+                if (Refined && !offscreen && b.Header != null)
+                {
+                    DrawHeadingRule(b, r);
+                }
                 if (!_virtual.Known(i) || UMath.Height(r) != _virtual.Height(i))
                 {
                     StoreHeight(b, UMath.Height(r));
@@ -977,6 +1019,11 @@ namespace BetterBepInEx
         /// <param name="known">Where the row will land, when its height and those above it are measured; empty otherwise.</param>
         private void DrawRow(Row row, bool showPageName, bool first, bool last, bool offscreen, Rect known)
         {
+            if (Tarkov)
+            {
+                DrawTarkovRow(row, showPageName, offscreen, known);
+                return;
+            }
             GUILayout.BeginHorizontal(CardStyle(first, last));
             bool repaint = Event.current.type == EventType.Repaint && !offscreen;
             if (repaint && UMath.Width(known) > 0f && !ListMoving && UMath.Contains(known, Event.current.mousePosition))
@@ -984,7 +1031,8 @@ namespace BetterBepInEx
                 // The hover goes under the row's text, so it needs the rect before the row is
                 // laid out. Rows only light up once the list stops: a list scrolling under a
                 // still cursor would flicker every row it passes.
-                _skin.RowHover.Draw(new Rect(UMath.X(known) + U(3), UMath.Y(known) + U(3), UMath.Width(known) - U(6), UMath.Height(known) - U(6)), false, false, false, false);
+                float inset = U(3);
+                _skin.RowHover.Draw(new Rect(UMath.X(known) + inset, UMath.Y(known) + inset, UMath.Width(known) - inset * 2f, UMath.Height(known) - inset * 2f), false, false, false, false);
             }
 
             GUILayout.BeginVertical();
@@ -1003,7 +1051,9 @@ namespace BetterBepInEx
                 {
                     row.ResetLabel = new GUIContent("Reset", "Back to " + DefaultText(row));
                 }
-                if (GUILayout.Button(row.ResetLabel, _skin.LinkButton, NoExpand))
+                bool reset = GUILayout.Button(row.ResetLabel, _skin.LinkButton, NoExpand);
+                LabelIcon(_skin.ResetIcon, U(4), Skin.Accent);
+                if (reset)
                 {
                     CommitEdit();
                     _model.Write(row, row.Default);
@@ -1019,6 +1069,31 @@ namespace BetterBepInEx
 
             GUILayout.Space(U(20));
             GUILayout.BeginVertical(W(_valueWidth));
+            DrawValueGuarded(row);
+            GUILayout.EndVertical();
+            GUILayout.EndHorizontal();
+
+            if (repaint)
+            {
+                // The divider and the changed bar sit in the card's padding, clear of the text, so
+                // they are drawn after it, in the rect the row really got this frame.
+                Rect r = GUILayoutUtility.GetLastRect();
+                if (!first)
+                {
+                    _skin.Fill(new Rect(UMath.X(r) + U(16), UMath.Y(r), UMath.Width(r) - U(32), 1), Skin.Divider);
+                }
+                bool conflict = _model.Conflicts.ContainsKey(row);
+                if (row.IsChanged || conflict)
+                {
+                    float h = Refined ? UMath.Height(r) - U(18) : UMath.Max(U(16), UMath.Height(r) - U(28));
+                    _skin.Fill(new Rect(UMath.X(r) + (Refined ? 0f : U(5)), UMath.Y(r) + (UMath.Height(r) - h) / 2f, U(3), h), conflict ? Skin.Danger : Skin.Accent);
+                }
+            }
+        }
+
+        /// <summary>The row's control, disabled when read only, and a note in its place once it has failed.</summary>
+        private void DrawValueGuarded(Row row)
+        {
             bool enabled = GUI.enabled;
             GUI.enabled = enabled && !row.IsReadOnly;
             if (_failedRows.Contains(row))
@@ -1042,32 +1117,13 @@ namespace BetterBepInEx
                 }
             }
             GUI.enabled = enabled;
-            GUILayout.EndVertical();
-            GUILayout.EndHorizontal();
-
-            if (repaint)
-            {
-                // The divider and the changed bar sit in the card's padding, clear of the text, so
-                // they are drawn after it, in the rect the row really got this frame.
-                Rect r = GUILayoutUtility.GetLastRect();
-                if (!first)
-                {
-                    _skin.Fill(new Rect(UMath.X(r) + U(16), UMath.Y(r), UMath.Width(r) - U(32), 1), Skin.Divider);
-                }
-                bool conflict = _model.Conflicts.ContainsKey(row);
-                if (row.IsChanged || conflict)
-                {
-                    float h = UMath.Max(U(16), UMath.Height(r) - U(28));
-                    _skin.Fill(new Rect(UMath.X(r) + U(5), UMath.Y(r) + (UMath.Height(r) - h) / 2f, U(3), h), conflict ? Skin.Danger : Skin.Accent);
-                }
-            }
         }
 
         private void DrawTags(Row row)
         {
             bool advanced = row.IsAdvanced;
             bool readOnly = row.IsReadOnly;
-            bool conflict = _model.Conflicts.TryGetValue(row, out List<Row> others);
+            bool conflict = _model.Conflicts.ContainsKey(row);
             if (advanced || readOnly || row.IsHidden)
             {
                 GUILayout.BeginHorizontal();
@@ -1088,6 +1144,15 @@ namespace BetterBepInEx
             }
             if (conflict)
             {
+                ConflictNote(row, _skin.DangerText);
+            }
+        }
+
+        /// <summary>Which other setting shares the key, as a link to the Keybinds page.</summary>
+        private void ConflictNote(Row row, GUIStyle style)
+        {
+            if (_model.Conflicts.TryGetValue(row, out List<Row> others))
+            {
                 if (!_conflictLabels.TryGetValue(others, out GUIContent note))
                 {
                     Row first = others[0];
@@ -1097,7 +1162,7 @@ namespace BetterBepInEx
                     _conflictLabels[others] = note;
                 }
                 // Wraps instead of widening the row, so it never pushes the control column over.
-                if (GUILayout.Button(note, _skin.DangerText) && _page != PageKeybinds)
+                if (GUILayout.Button(note, style) && _page != PageKeybinds)
                 {
                     Select(PageKeybinds);
                 }

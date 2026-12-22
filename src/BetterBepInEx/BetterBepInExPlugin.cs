@@ -35,7 +35,7 @@ namespace BetterBepInEx
         public const string PluginName = "BetterBepInEx";
 
         /// <summary>Must match the csproj's Version. Two places, and they have to agree.</summary>
-        public const string PluginVersion = "2.0.0";
+        public const string PluginVersion = "2.2.0";
 
         private const string GameFontHint = "Bender";
 
@@ -56,9 +56,11 @@ namespace BetterBepInEx
         internal ConfigEntry<string> WindowRect;
         internal ConfigEntry<string> Favorites;
         internal ConfigEntry<string> LastPage;
+        internal ConfigEntry<MenuStyle> Style;
         internal ConfigEntry<MenuTheme> Theme;
         internal ConfigEntry<Color> AccentColor;
         internal ConfigEntry<Color> HeaderColor;
+        internal ConfigEntry<Color> HighlightColor;
         internal ConfigEntry<float> TextSize;
         internal ConfigEntry<bool> CompactRows;
         internal ConfigEntry<ModSort> SortMods;
@@ -77,8 +79,9 @@ namespace BetterBepInEx
         /// <summary>The <see cref="StockManager.Signature"/> the model was last built at; -1 before the first build.</summary>
         private long _builtSignature = -1;
         private Font _font;
+        private Font _headingFont;
         private bool _fontLoaded;
-        private readonly Dictionary<MenuFont, Font> _osFonts = new Dictionary<MenuFont, Font>();
+        private readonly Dictionary<string, Font> _osFonts = new Dictionary<string, Font>();
 
         /// <summary>True when this menu is drawing in place of the stock window.</summary>
         internal static bool Active => Instance != null && Instance._ready && Instance.UseNewMenu.Value;
@@ -124,7 +127,8 @@ namespace BetterBepInEx
                 + "Discord can send fake F13 presses, which got bound instead of the key you pressed. Turn off "
                 + "if your keyboard has a real F13 key you want to bind.");
             ShowDescriptions = Config.Bind("General", "Show descriptions under settings", true,
-                "Print each setting's description under its name. Off shows it when you hover the name instead.");
+                "Print each setting's description under its name. Off shows it when you hover the name instead. "
+                + "The Tarkov style shows it in the panel on the right.");
             // The title bar's Show advanced button is this setting's only control; the model leaves
             // it off the menu's own page (see SettingsModel.Unlisted). The key keeps its old name so
             // saved choices carry over.
@@ -132,6 +136,10 @@ namespace BetterBepInEx
                 "Show settings and mods that their authors hide or mark as advanced. Set by the Show advanced "
                 + "button in the menu's title bar. Search always finds advanced settings.");
 
+            Style = Config.Bind("Look", "Menu style", MenuStyle.Classic,
+                "How the menu is drawn. Tarkov is made to match the game: one line per setting, with the description, default "
+                + "and reset of the one you point at in a panel on the right. Refined keeps Classic's layout with a softer "
+                + "look. Everything works the same in all three, with your theme, colours and sizes. Switches straight away.");
             Theme = Config.Bind("Look", "Theme", MenuTheme.Dark,
                 "The menu's colours. Black suits OLED screens; High contrast is easiest to read.");
             AccentColor = Config.Bind("Look", "Accent color", new Color { r = 0.839f, g = 0.718f, b = 0.431f, a = 1f },
@@ -141,6 +149,9 @@ namespace BetterBepInEx
             HeaderColor = Config.Bind("Look", "Category header color", new Color { r = 0.663f, g = 0.706f, b = 0.91f, a = 1f },
                 "The colour of the headings that divide a mod's settings into categories, so you can tell "
                 + "at a glance which category you are in.");
+            HighlightColor = Config.Bind("Look", "Highlight color", Skin.DefaultHighlight,
+                "Used by the Tarkov menu style: the color of the open tab, switches, sliders and the selected mod. "
+                + "The accent color marks changed settings there. Left at its default, it follows the theme.");
             TextSize = Config.Bind("Look", "Text size", 1f, new ConfigDescription(
                 "Size of the text, on top of Menu scale: bigger text in the same window, or smaller.",
                 new AcceptableValueRange<float>(0.8f, 1.5f)));
@@ -171,6 +182,8 @@ namespace BetterBepInEx
                 }
             };
             FontChoice.SettingChanged += (_, __) => _fontLoaded = false;
+            // Default means a different pair of fonts in each style.
+            Style.SettingChanged += (_, __) => _fontLoaded = false;
             UseNewMenu.SettingChanged += (_, __) =>
             {
                 // The stock list is not built while this menu is on, so build it before the stock
@@ -381,9 +394,23 @@ namespace BetterBepInEx
             {
                 _fontLoaded = true;
                 MenuFont choice = FontChoice.Value;
-                _font = choice == MenuFont.Default ? null : choice == MenuFont.Game ? FindGameFont() : OsFont(choice);
+                bool pair = choice == MenuFont.Default && Style.Value != MenuStyle.Classic;
+                bool tarkov = Style.Value == MenuStyle.Tarkov;
+                _font = pair ? OsFont(tarkov ? "Bahnschrift" : "Segoe UI") : choice == MenuFont.Default ? null : choice == MenuFont.Game ? FindGameFont() : OsFont(OsFamily(choice));
+                _headingFont = pair && !tarkov ? OsFont("Bahnschrift") ?? _font : _font;
             }
             return _font;
+        }
+
+        /// <summary>
+        /// The font of titles and headings. The chosen font, except that Refined with the font left on
+        /// Default sets headings in Bahnschrift, close to EFT's own lettering, over Segoe UI, and Tarkov
+        /// uses Bahnschrift throughout.
+        /// </summary>
+        internal Font HeadingFontAsset()
+        {
+            MenuFontAsset();
+            return _headingFont;
         }
 
         /// <summary>
@@ -404,13 +431,12 @@ namespace BetterBepInEx
         /// A font installed with Windows, made once and kept: EFT unloads unused assets on scene
         /// changes, which would take it out from under the skin.
         /// </summary>
-        private Font OsFont(MenuFont choice)
+        private Font OsFont(string family)
         {
-            if (_osFonts.TryGetValue(choice, out Font cached) && cached != null)
+            if (_osFonts.TryGetValue(family, out Font cached) && cached != null)
             {
                 return cached;
             }
-            string family = OsFamily(choice);
             Font font = null;
             try
             {
@@ -425,7 +451,7 @@ namespace BetterBepInEx
                 Logger.LogWarning("Could not load the font '" + family + "': " + ex.Message);
             }
             Logger.LogInfo(font == null ? "The font '" + family + "' is not installed; using the default font." : "Using the font '" + family + "'.");
-            _osFonts[choice] = font;
+            _osFonts[family] = font;
             return font;
         }
 
