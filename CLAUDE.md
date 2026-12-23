@@ -106,8 +106,11 @@ them, and ask before removing either.
   `BepInEx\plugins\BetterBepInEx\lang`, each in its own zip (scripts/pack-lang.ps1). Text in code must go through
   `MenuLang.T/F/Count` or `Say`. Next: build with pack.ps1 on SPT 5, try in game, replace zip + tag + notes.
   Not yet on spt-5.0 or main.
-- Russian add-on: made from zzzzNIKOzzzz's fork (https://github.com/zzzzNIKOzzzz/BetterBepInExRU), kept in
-  Desktop\BetterBepInEx-Russian on the work laptop. Don't commit or publish it until they agree. 24 texts are
-  Claude's own Russian (last part of ru.txt) and need their check.
+- To publish the full 2.0.1 on the SPT 5 machine, from `release-2.0.1`: pack.ps1 -Install, try F12 in game, then
+  `scripts\publish-2.0.1.ps1` (replaces zip, tag and notes; refuses a build without language support).
+- Russian add-on: own repo https://github.com/JoelHauser/BBE-RU, 1.0.0 released 2026-12-23 at the user's request,
+  translation by zzzzNIKOzzzz. 24 texts at the end of ru.txt are Claude's own Russian and need a native check.
+  After changing it, copy ru.txt to lang\ here and run the tests: they check it against the code. When the full
+  2.0.1 is out, take "not out yet" out of BBE-RU's release notes and README.
 - The v2.0.0 release page says "Everything from 1.1.0", but its zip predates the typed percent.
 - Deferred: a per-row Ignore/Unignore button (sp-mod.com issue #4, Antimen777 offered a PR).
