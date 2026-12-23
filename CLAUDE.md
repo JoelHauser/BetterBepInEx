@@ -82,7 +82,21 @@ them, and ask before removing either.
   "looks much worse" (removed). Tarkov: picked from a mockup, then disliked once built, no reason given.
 - Before building another, find out what puts the user off and which menus they like.
 
-## State (2026-12-22)
+## Next up (left off 2026-12-23)
+
+The user builds and publishes the full 2.0.1 at home, on the SPT 5 machine:
+
+1. `git fetch`, `git switch release-2.0.1`, `git pull`, then `scripts\pack.ps1 -SPTPath <SPT 5 root> -Install`.
+   This is the first compile of the language support on SPT 5, so expect possible errors.
+2. Unzip https://github.com/JoelHauser/BBE-RU/releases/tag/v1.0.0 into the same install and open F12: the menu should be
+   Russian. Look for cut-off text. Set General > Language to English, restart, check again.
+3. `powershell -ExecutionPolicy Bypass -File scripts\publish-2.0.1.ps1` (never run for real yet). Notes: scripts/notes-2.0.1.md.
+4. Afterwards: take "not out yet" and the pre-release warning out of BBE-RU's README and release notes.
+
+Still open after that: zzzzNIKOzzzz's OK for the add-on and a native check of the last 24 texts in ru.txt; memory
+numbers from liquidwarp; porting language support to spt-5.0 and main (4.1).
+
+## State (2026-12-23)
 
 - 1.1.0 (typed percent on percent sliders) is released on GitHub as the latest release.
 - spt-5.0 has the same change (commit 82f74e0) but the v2.0.0 release zip and tag are still the
