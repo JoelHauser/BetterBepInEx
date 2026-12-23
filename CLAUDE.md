@@ -93,4 +93,7 @@ them, and ask before removing either.
   which the interop copies on every call (reported by liquidwarp). Pass `NoOptions` to a `Label`/`Button`
   that has none. Overloads checked against stand-ins; not yet compiled on 5.0 or tried in game.
   The released 2.0.0 zip still has the problem. main (Mono) is not affected: nothing to port.
+- 2.0.1 = the v2.0.0 tag plus that fix only (no typed percent, no menu styles), branch `release-2.0.1`,
+  commit bb51e1d. Meant as a pre-release for a tester. Not built yet: on the SPT 5 machine, switch to the
+  branch, run pack.ps1, then publish the zip as pre-release `v2.0.1` with `--target release-2.0.1`.
 - Deferred: a per-row Ignore/Unignore button (sp-mod.com issue #4, Antimen777 offered a PR).
