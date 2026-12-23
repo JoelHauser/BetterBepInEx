@@ -67,7 +67,7 @@ namespace BetterBepInEx
                     DrawRange(row);
                     break;
                 case RowKind.Number:
-                    GUILayout.BeginHorizontal();
+                    GUILayout.BeginHorizontal(NoOptions);
                     GUILayout.FlexibleSpace();
                     DrawEditField(row, _skin.NumberField, W(UMath.Min(U(140), _valueWidth)));
                     GUILayout.EndHorizontal();
@@ -95,7 +95,7 @@ namespace BetterBepInEx
                     DrawColor(row);
                     break;
                 default:
-                    GUILayout.BeginHorizontal();
+                    GUILayout.BeginHorizontal(NoOptions);
                     _stock.DrawValue(row.Setting);
                     GUILayout.EndHorizontal();
                     if (row.Entry == null)
@@ -112,7 +112,7 @@ namespace BetterBepInEx
         private void DrawSwitch(Row row)
         {
             bool value = row.Setting.Get() is bool b && b;
-            GUILayout.BeginHorizontal();
+            GUILayout.BeginHorizontal(NoOptions);
             GUILayout.FlexibleSpace();
             float slotH = Tarkov ? _skin.ControlH : _skin.SwitchH;
             Rect r = GUILayoutUtility.GetRect(_skin.SwitchW, slotH, Opts(Opt.Size, _skin.SwitchW, slotH));
@@ -187,7 +187,7 @@ namespace BetterBepInEx
             float max = ToFloat(row.Setting.AcceptableValueRange.Value);
             float current = ToFloat(value);
 
-            GUILayout.BeginHorizontal();
+            GUILayout.BeginHorizontal(NoOptions);
             Rect r = GUILayoutUtility.GetRect(U(80), _skin.Slider.fixedHeight, _skin.Slider, Expand);
             float thumb = _skin.SliderThumb.fixedWidth;
             float left = UMath.X(r) + thumb / 2f;
@@ -730,7 +730,7 @@ namespace BetterBepInEx
             try
             {
                 GUILayout.BeginArea(new Rect(U(4), U(4), UMath.Width(popup.Rect) - U(8), UMath.Height(popup.Rect) - U(8)));
-                popup.Scroll = GUILayout.BeginScrollView(popup.Scroll, false, false, GUIStyle.none, GUI.skin.verticalScrollbar, GUIStyle.none);
+                popup.Scroll = GUILayout.BeginScrollView(popup.Scroll, false, false, GUIStyle.none, GUI.skin.verticalScrollbar, GUIStyle.none, NoOptions);
                 for (int i = 0; i < popup.Labels.Length; i++)
                 {
                     bool picked = GUILayout.Button(popup.Labels[i], i == popup.Selected ? _skin.PopupItemActive : _skin.PopupItem, Expand);
@@ -775,8 +775,8 @@ namespace BetterBepInEx
             }
 
             float used = 0f;
-            GUILayout.BeginVertical();
-            GUILayout.BeginHorizontal();
+            GUILayout.BeginVertical(NoOptions);
+            GUILayout.BeginHorizontal(NoOptions);
             for (int i = 0; i < row.Options.Length; i++)
             {
                 long bit = Convert.ToInt64(row.Options[i], CultureInfo.InvariantCulture);
@@ -787,7 +787,7 @@ namespace BetterBepInEx
                 {
                     GUILayout.FlexibleSpace();
                     GUILayout.EndHorizontal();
-                    GUILayout.BeginHorizontal();
+                    GUILayout.BeginHorizontal(NoOptions);
                     used = 0f;
                 }
                 used += w;
@@ -819,7 +819,7 @@ namespace BetterBepInEx
             bool capturing = _capturing == row;
             GUIContent[] caps = KeyCaps(row, value);
 
-            GUILayout.BeginHorizontal();
+            GUILayout.BeginHorizontal(NoOptions);
             GUIStyle field = capturing ? _skin.KeyFieldActive : _skin.KeyField;
             Rect r = GUILayoutUtility.GetRect(U(120), field.fixedHeight, field, Expand);
             if (GUI.Button(r, KeyTip, field))
@@ -1094,7 +1094,7 @@ namespace BetterBepInEx
             Color color = row.Setting.Get() is Color c ? c : UMath.ColorWhite;
             bool expanded = _expandedColors.Contains(row);
             float swatchH = Tarkov ? _skin.ControlH : U(30);
-            GUILayout.BeginHorizontal();
+            GUILayout.BeginHorizontal(NoOptions);
             if (Tarkov)
             {
                 GUILayout.FlexibleSpace();
@@ -1175,7 +1175,7 @@ namespace BetterBepInEx
 
         private float ChannelSlider(string label, float value)
         {
-            GUILayout.BeginHorizontal();
+            GUILayout.BeginHorizontal(NoOptions);
             GUILayout.Label(Cached(label), _skin.Small, W(U(16)));
             Rect r = GUILayoutUtility.GetRect(U(60), U(30), _skin.Slider, Expand);
             if (Event.current.type == EventType.Repaint)

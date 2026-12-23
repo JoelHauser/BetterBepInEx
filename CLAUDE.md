@@ -93,13 +93,13 @@ them, and ask before removing either.
   staying on the mouse (`ClearTooltip`, all styles). It compiles on 5.0 and passes the offline checks;
   the tooltip fix is not confirmed in game and is not on main.
 - 2026-12-23, spt-5.0 only: layout options are `Il2CppReferenceArray<GUILayoutOption>`, never managed arrays,
-  which the interop copies on every call (reported by liquidwarp). Pass `NoOptions` to a `Label`/`Button`
-  that has none. Pushed in 2db8d4b. Overloads checked against stand-ins; not yet compiled on 5.0 or tried in game.
+  which the interop copies on every call (reported by liquidwarp). Every GUILayout call that takes options
+  gets some, `NoOptions` if it has none, including BeginHorizontal/BeginVertical/BeginScrollView: the
+  generated wrappers turn a null into a new empty IL2CPP array. The cache key is a tuple, not a Vector3.
+  Those last two are liquidwarp's patch (https://github.com/liquidwarp); 2db8d4b wrongly took null to be free.
   The released 2.0.0 zip still has the problem. main (Mono) is not affected: nothing to port.
-- 2.0.1 = the v2.0.0 tag plus that fix only (no typed percent, no menu styles), branch `release-2.0.1`,
-  commit bb51e1d. Meant as a pre-release for a tester. Not built yet: on the SPT 5 machine, switch to the
-  branch, run pack.ps1, then publish the zip as pre-release `v2.0.1` with `--target release-2.0.1`.
-  Stopped here 2026-12-23: no zip, tag or release exists. A tester is waiting; the test is game memory
-  before and after 5 minutes of scrolling in F12, on 2.0.0 and then on 2.0.1.
+- 2.0.1 = the v2.0.0 tag plus that fix only (no typed percent, no menu styles), branch `release-2.0.1`.
+  PRE-RELEASED 2026-12-23 as `v2.0.1` with liquidwarp's own build, compared with 2.0.0 by decompiling: only
+  this fix differs. No memory numbers received yet. spt-5.0 itself is not yet compiled on SPT 5.
 - The v2.0.0 release page says "Everything from 1.1.0", but its zip predates the typed percent.
 - Deferred: a per-row Ignore/Unignore button (sp-mod.com issue #4, Antimen777 offered a PR).

@@ -209,7 +209,7 @@ namespace BetterBepInEx
             }
 
             GUILayout.Space(U(10));
-            GUILayout.BeginHorizontal();
+            GUILayout.BeginHorizontal(NoOptions);
             // Every chip's button is called on every event, shown or not (a hidden one gets an
             // empty rect). IMGUI tells controls apart by the order they are called in, so a chip
             // appearing ahead of the mod's search box, as deleting a letter widens the matches,
@@ -244,7 +244,7 @@ namespace BetterBepInEx
             if (modSearch && _modSearchWraps)
             {
                 GUILayout.Space(Refined ? U(14) : U(6));
-                GUILayout.BeginHorizontal();
+                GUILayout.BeginHorizontal(NoOptions);
                 DrawModSearch();
                 GUILayout.FlexibleSpace();
                 GUILayout.EndHorizontal();
@@ -328,8 +328,8 @@ namespace BetterBepInEx
         {
             // The title takes whatever width the buttons leave, and wraps in it. The buttons are
             // all ghost buttons of one height, so they line up.
-            GUILayout.BeginHorizontal();
-            GUILayout.BeginVertical();
+            GUILayout.BeginHorizontal(NoOptions);
+            GUILayout.BeginVertical(NoOptions);
             Header(page.Title, page.Subtitle);
             GUILayout.EndVertical();
             GUILayout.Space(U(12));
@@ -342,7 +342,7 @@ namespace BetterBepInEx
             {
                 // No panel to hold them, and no room beside the title in a window that narrow.
                 GUILayout.Space(U(8));
-                GUILayout.BeginHorizontal();
+                GUILayout.BeginHorizontal(NoOptions);
                 DrawPageButtons(page);
                 GUILayout.FlexibleSpace();
                 GUILayout.EndHorizontal();
@@ -438,8 +438,8 @@ namespace BetterBepInEx
 
         private void DrawChanged()
         {
-            GUILayout.BeginHorizontal();
-            GUILayout.BeginVertical();
+            GUILayout.BeginHorizontal(NoOptions);
+            GUILayout.BeginVertical(NoOptions);
             Header(Cached("Changed settings"), Cached("Every setting that is not at its default, across all mods."));
             GUILayout.EndVertical();
             GUILayout.FlexibleSpace();
@@ -834,7 +834,7 @@ namespace BetterBepInEx
                 e.Use();
             }
 
-            Vector2 shown = GUILayout.BeginScrollView(pos, false, false, GUIStyle.none, GUI.skin.verticalScrollbar, GUIStyle.none);
+            Vector2 shown = GUILayout.BeginScrollView(pos, false, false, GUIStyle.none, GUI.skin.verticalScrollbar, GUIStyle.none, NoOptions);
             GUILayout.BeginVertical(W(_rowWidth));
             GUILayout.Space(_topSpace);
             for (int i = _virtual.First; i < _virtual.End; i++)
@@ -1024,7 +1024,7 @@ namespace BetterBepInEx
                 DrawTarkovRow(row, showPageName, offscreen, known);
                 return;
             }
-            GUILayout.BeginHorizontal(CardStyle(first, last));
+            GUILayout.BeginHorizontal(CardStyle(first, last), NoOptions);
             bool repaint = Event.current.type == EventType.Repaint && !offscreen;
             if (repaint && UMath.Width(known) > 0f && !ListMoving && UMath.Contains(known, Event.current.mousePosition))
             {
@@ -1035,12 +1035,12 @@ namespace BetterBepInEx
                 _skin.RowHover.Draw(new Rect(UMath.X(known) + inset, UMath.Y(known) + inset, UMath.Width(known) - inset * 2f, UMath.Height(known) - inset * 2f), false, false, false, false);
             }
 
-            GUILayout.BeginVertical();
+            GUILayout.BeginVertical(NoOptions);
             if (showPageName)
             {
                 GUILayout.Label(row.Page.Title, _skin.Small, NoOptions);
             }
-            GUILayout.BeginHorizontal();
+            GUILayout.BeginHorizontal(NoOptions);
             GUILayout.Label(_plugin.ShowDescriptions.Value ? row.NamePlain : row.Name, row.IsHidden ? _skin.LabelHidden : _skin.Label, NoOptions);
             // While its slider is held, the row keeps the Reset link it had when the drag began:
             // one appearing mid-drag would move the slider under the mouse.
@@ -1126,7 +1126,7 @@ namespace BetterBepInEx
             bool conflict = _model.Conflicts.ContainsKey(row);
             if (advanced || readOnly || row.IsHidden)
             {
-                GUILayout.BeginHorizontal();
+                GUILayout.BeginHorizontal(NoOptions);
                 if (row.IsHidden)
                 {
                     GUILayout.Label(HiddenTag, _skin.TagHidden, NoExpand);

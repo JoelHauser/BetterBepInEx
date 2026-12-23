@@ -299,9 +299,9 @@ namespace BetterBepInEx
 
             // A fixed width, so a long name wraps and never pushes the control sideways.
             float names = UMath.Max(U(80), _rowWidth - _skin.TarkovRow.padding.left - _skin.TarkovRow.padding.right - U(26) - U(8) - _valueWidth);
-            GUILayout.BeginHorizontal(_skin.TarkovRow);
+            GUILayout.BeginHorizontal(_skin.TarkovRow, NoOptions);
             GUILayout.BeginVertical(W(names));
-            GUILayout.BeginHorizontal();
+            GUILayout.BeginHorizontal(NoOptions);
             bool conflict = _model.Conflicts.ContainsKey(row);
             GUILayout.Label(_panel || DescriptionsInRows ? row.NamePlain : row.Name,
                 conflict ? _skin.RowNameDanger : row.IsHidden ? _skin.RowNameHidden : _skin.RowName, Expand);
@@ -580,7 +580,7 @@ namespace BetterBepInEx
                 }
             }
 
-            _panelScroll = GUILayout.BeginScrollView(_panelScroll, false, false, GUIStyle.none, GUI.skin.verticalScrollbar, GUIStyle.none);
+            _panelScroll = GUILayout.BeginScrollView(_panelScroll, false, false, GUIStyle.none, GUI.skin.verticalScrollbar, GUIStyle.none, NoOptions);
             Row row = _inspected;
             if (row != null)
             {
@@ -633,7 +633,7 @@ namespace BetterBepInEx
 
         private void PanelPair(GUIContent name, GUIContent value, GUIStyle style)
         {
-            GUILayout.BeginHorizontal();
+            GUILayout.BeginHorizontal(NoOptions);
             GUILayout.Label(name, _skin.PanelKey, NoExpand);
             GUILayout.Label(value, style, Expand);
             GUILayout.EndHorizontal();
@@ -714,7 +714,7 @@ namespace BetterBepInEx
 
         private void DrawTarkovStatus()
         {
-            GUILayout.BeginHorizontal();
+            GUILayout.BeginHorizontal(NoOptions);
             DrawRefinedStatus();
             GUILayout.FlexibleSpace();
             DrawStatusMessage();
