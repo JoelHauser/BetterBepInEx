@@ -29,7 +29,10 @@ scripts\pack.ps1 -SPTPath <SPT root> -Install   # also copy the DLL into that in
 
 - main needs an SPT 4.1 root (`BepInEx\core\BepInEx.dll`). On the work laptop that is `C:\HUH`.
 - spt-5.0 needs an SPT 5 root that has been launched once (`BepInEx\interop\Assembly-CSharp.dll`).
-  The work laptop has no SPT 5 install, so 2.x can only be built on the other machine.
+  The work laptop has SPT 5 at `C:\spt` since 2026-12-23, but it was never launched (the game can't be
+  run at work), so there is no `BepInEx\interop` and 2.x can't be built there yet. Copying that folder
+  from an SPT 5 install of the same SPT and game version should be enough. Generating it without the
+  game doesn't work: BepInEx's Cpp2IL rejects `global-metadata.dat` (magic number check failed).
 - The zip lands in `releases\` (git-ignored) and holds only `BepInEx\plugins\BetterBepInEx.dll`.
   Never put a README in a release zip.
 - Tests: tests/BetterBepInEx.Tests (xUnit, net10.0) cover the Unity-free code in
@@ -91,9 +94,12 @@ them, and ask before removing either.
   the tooltip fix is not confirmed in game and is not on main.
 - 2026-12-23, spt-5.0 only: layout options are `Il2CppReferenceArray<GUILayoutOption>`, never managed arrays,
   which the interop copies on every call (reported by liquidwarp). Pass `NoOptions` to a `Label`/`Button`
-  that has none. Overloads checked against stand-ins; not yet compiled on 5.0 or tried in game.
+  that has none. Pushed in 2db8d4b. Overloads checked against stand-ins; not yet compiled on 5.0 or tried in game.
   The released 2.0.0 zip still has the problem. main (Mono) is not affected: nothing to port.
 - 2.0.1 = the v2.0.0 tag plus that fix only (no typed percent, no menu styles), branch `release-2.0.1`,
   commit bb51e1d. Meant as a pre-release for a tester. Not built yet: on the SPT 5 machine, switch to the
   branch, run pack.ps1, then publish the zip as pre-release `v2.0.1` with `--target release-2.0.1`.
+  Stopped here 2026-12-23: no zip, tag or release exists. A tester is waiting; the test is game memory
+  before and after 5 minutes of scrolling in F12, on 2.0.0 and then on 2.0.1.
+- The v2.0.0 release page says "Everything from 1.1.0", but its zip predates the typed percent.
 - Deferred: a per-row Ignore/Unignore button (sp-mod.com issue #4, Antimen777 offered a PR).
