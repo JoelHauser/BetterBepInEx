@@ -89,4 +89,8 @@ them, and ask before removing either.
 - 2.2.0 is on spt-5.0, not released: the menu styles above, the typed percent, and a fix for tooltips
   staying on the mouse (`ClearTooltip`, all styles). It compiles on 5.0 and passes the offline checks;
   the tooltip fix is not confirmed in game and is not on main.
+- 2026-12-23, spt-5.0 only: layout options are `Il2CppReferenceArray<GUILayoutOption>`, never managed arrays,
+  which the interop copies on every call (reported by liquidwarp). Pass `NoOptions` to a `Label`/`Button`
+  that has none. Overloads checked against stand-ins; not yet compiled on 5.0 or tried in game.
+  The released 2.0.0 zip still has the problem. main (Mono) is not affected: nothing to port.
 - Deferred: a per-row Ignore/Unignore button (sp-mod.com issue #4, Antimen777 offered a PR).

@@ -37,9 +37,9 @@ namespace BetterBepInEx
         {
             if (!Refined)
             {
-                return GUILayout.Button(label, _skin.IconButton);
+                return GUILayout.Button(label, _skin.IconButton, NoOptions);
             }
-            bool clicked = GUILayout.Button(bare, style);
+            bool clicked = GUILayout.Button(bare, style, NoOptions);
             if (Event.current.type == EventType.Repaint)
             {
                 Rect r = GUILayoutUtility.GetLastRect();

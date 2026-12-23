@@ -324,7 +324,7 @@ namespace BetterBepInEx
                 }
                 if (DescriptionsInRows && row.DescriptionContent != null)
                 {
-                    GUILayout.Label(row.DescriptionContent, _skin.Description);
+                    GUILayout.Label(row.DescriptionContent, _skin.Description, NoOptions);
                 }
             }
             GUILayout.EndVertical();
@@ -592,23 +592,23 @@ namespace BetterBepInEx
 
         private void DrawPanelSetting(Row row)
         {
-            GUILayout.Label(row.NamePlain, _skin.PanelTitle);
-            GUILayout.Label(row.DescriptionContent ?? PanelNoDescription, _skin.PanelText);
+            GUILayout.Label(row.NamePlain, _skin.PanelTitle, NoOptions);
+            GUILayout.Label(row.DescriptionContent ?? PanelNoDescription, _skin.PanelText, NoOptions);
             if (_model.Conflicts.ContainsKey(row))
             {
                 ConflictNote(row, _skin.PanelDanger);
             }
             if (row.IsHidden)
             {
-                GUILayout.Label(PanelHidden, _skin.PanelDanger);
+                GUILayout.Label(PanelHidden, _skin.PanelDanger, NoOptions);
             }
             else if (row.IsAdvanced)
             {
-                GUILayout.Label(PanelAdvanced, _skin.PanelText);
+                GUILayout.Label(PanelAdvanced, _skin.PanelText, NoOptions);
             }
             if (row.IsReadOnly)
             {
-                GUILayout.Label(PanelReadOnly, _skin.PanelText);
+                GUILayout.Label(PanelReadOnly, _skin.PanelText, NoOptions);
             }
             GUILayout.Space(U(12));
             if (_shownPage != row.Page.Guid)

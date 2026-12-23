@@ -135,10 +135,10 @@ namespace BetterBepInEx
 
         private void Header(GUIContent title, GUIContent subtitle)
         {
-            GUILayout.Label(title, _skin.PageTitle);
+            GUILayout.Label(title, _skin.PageTitle, NoOptions);
             if (subtitle != null)
             {
-                GUILayout.Label(subtitle, _skin.PageSubtitle);
+                GUILayout.Label(subtitle, _skin.PageSubtitle, NoOptions);
                 if (Tarkov && Event.current.type == EventType.Repaint)
                 {
                     _headerHeight = UMath.YMax(GUILayoutUtility.GetLastRect());
@@ -604,7 +604,7 @@ namespace BetterBepInEx
         private void EmptyNote(string text)
         {
             GUILayout.Space(U(24));
-            GUILayout.Label(text, _skin.Muted);
+            GUILayout.Label(text, _skin.Muted, NoOptions);
         }
 
         // ------------------------------------------------------------------ virtualized list
@@ -1038,10 +1038,10 @@ namespace BetterBepInEx
             GUILayout.BeginVertical();
             if (showPageName)
             {
-                GUILayout.Label(row.Page.Title, _skin.Small);
+                GUILayout.Label(row.Page.Title, _skin.Small, NoOptions);
             }
             GUILayout.BeginHorizontal();
-            GUILayout.Label(_plugin.ShowDescriptions.Value ? row.NamePlain : row.Name, row.IsHidden ? _skin.LabelHidden : _skin.Label);
+            GUILayout.Label(_plugin.ShowDescriptions.Value ? row.NamePlain : row.Name, row.IsHidden ? _skin.LabelHidden : _skin.Label, NoOptions);
             // While its slider is held, the row keeps the Reset link it had when the drag began:
             // one appearing mid-drag would move the slider under the mouse.
             bool showReset = _slideRow == row ? _slideShowReset : row.IsChanged && row.CanReset;
@@ -1063,7 +1063,7 @@ namespace BetterBepInEx
             DrawTags(row);
             if (_plugin.ShowDescriptions.Value && row.DescriptionContent != null)
             {
-                GUILayout.Label(row.DescriptionContent, _skin.Description);
+                GUILayout.Label(row.DescriptionContent, _skin.Description, NoOptions);
             }
             GUILayout.EndVertical();
 
@@ -1098,7 +1098,7 @@ namespace BetterBepInEx
             GUI.enabled = enabled && !row.IsReadOnly;
             if (_failedRows.Contains(row))
             {
-                GUILayout.Label("This setting failed to draw. The BepInEx log has the error.", _skin.Small);
+                GUILayout.Label("This setting failed to draw. The BepInEx log has the error.", _skin.Small, NoOptions);
             }
             else
             {
@@ -1162,7 +1162,7 @@ namespace BetterBepInEx
                     _conflictLabels[others] = note;
                 }
                 // Wraps instead of widening the row, so it never pushes the control column over.
-                if (GUILayout.Button(note, style) && _page != PageKeybinds)
+                if (GUILayout.Button(note, style, NoOptions) && _page != PageKeybinds)
                 {
                     Select(PageKeybinds);
                 }
