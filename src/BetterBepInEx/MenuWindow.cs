@@ -86,12 +86,13 @@ namespace BetterBepInEx
         // GUILayout options are objects, and each call's params array is another: made once here
         // rather than several times per row on every event. They have to be IL2CPP arrays: given a
         // managed GUILayoutOption[], the interop copies it into a new IL2CPP array on every call.
-        // A Label or Button with no options does the same with an empty one, so pass NoOptions.
-        // BeginHorizontal, BeginVertical and BeginScrollView without options pass null, which is free.
+        // Pass NoOptions explicitly even for layout groups and scroll views. The generated
+        // wrappers replace a null options argument with a new empty IL2CPP array on every call.
         private static readonly Il2CppReferenceArray<GUILayoutOption> Expand = new[] { GUILayout.ExpandWidth(true) };
         private static readonly Il2CppReferenceArray<GUILayoutOption> NoOptions = new Il2CppReferenceArray<GUILayoutOption>(0);
         private static readonly Il2CppReferenceArray<GUILayoutOption> NoExpand = new[] { GUILayout.ExpandWidth(false) };
-        private readonly Dictionary<Vector3, Il2CppReferenceArray<GUILayoutOption>> _options = new Dictionary<Vector3, Il2CppReferenceArray<GUILayoutOption>>();
+        // A managed tuple avoids boxing and reflective equality on the IL2CPP Vector3 wrapper.
+        private readonly Dictionary<(Opt Kind, float A, float B), Il2CppReferenceArray<GUILayoutOption>> _options = new();
 
         private enum Opt
         {
@@ -104,7 +105,7 @@ namespace BetterBepInEx
 
         private Il2CppReferenceArray<GUILayoutOption> Opts(Opt kind, float a, float b = 0f)
         {
-            Vector3 key = new Vector3 { x = (float)kind, y = a, z = b };
+            var key = (kind, a, b);
             if (_options.TryGetValue(key, out Il2CppReferenceArray<GUILayoutOption> options))
             {
                 return options;
@@ -574,7 +575,7 @@ namespace BetterBepInEx
 
         private void DrawTitleBar()
         {
-            GUILayout.BeginHorizontal();
+            GUILayout.BeginHorizontal(NoOptions);
             GUILayout.Label(TitleLabel, _skin.Title, Opts(Opt.NoExpandHeight, _skin.T(34)));
             GUILayout.Space(U(20));
 
@@ -823,7 +824,7 @@ namespace BetterBepInEx
             }
 
             Vector2 scroll = _sidebarScroll;
-            _sidebarScroll = GUILayout.BeginScrollView(_sidebarScroll, false, false, GUIStyle.none, GUI.skin.verticalScrollbar, GUIStyle.none);
+            _sidebarScroll = GUILayout.BeginScrollView(_sidebarScroll, false, false, GUIStyle.none, GUI.skin.verticalScrollbar, GUIStyle.none, NoOptions);
             if (UMath.Neq(_sidebarScroll, scroll))
             {
                 _listMovedAt = Time.realtimeSinceStartup;
@@ -842,7 +843,7 @@ namespace BetterBepInEx
                 }
             }
 
-            GUILayout.BeginHorizontal();
+            GUILayout.BeginHorizontal(NoOptions);
             int listed = ShowHidden ? _model.Pages.Count : _model.Pages.Count - _hiddenListCount;
             GUILayout.Label(CountedLabel("MODS  ", listed, 1), _skin.SidebarHeader, NoOptions);
             GUILayout.FlexibleSpace();
@@ -1106,7 +1107,7 @@ namespace BetterBepInEx
 
         private void DrawStatusBar()
         {
-            GUILayout.BeginHorizontal();
+            GUILayout.BeginHorizontal(NoOptions);
             if (_status != null && Time.realtimeSinceStartup - _statusTime < 8f)
             {
                 // SPT 5: GUIStyleState.textColor's getter is an icall the loader can't resolve; restore the known colour instead.
