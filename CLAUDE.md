@@ -7,8 +7,9 @@ its own IMGUI window. Client only; no server part.
 
 | Branch | Game | Version line | Notes |
 |---|---|---|---|
-| `main` | SPT 4.1.x (Mono, BepInEx 5) | 1.x | What is posted on the Forge. |
+| `main` | SPT 4.1.x (Mono, BepInEx 5) | 1.x | The 4.1 version on the Forge. |
 | `spt-5.0` | SPT 5.0 / EFT 1.3.5 (IL2CPP, BepInEx 6, .NET 10) | 2.x | Port of main. |
+| `release-2.0.1` | SPT 5.0 | 2.0.1 | The released 5.0 version, on the Forge. Has language support; no menu styles. |
 
 - A change on `main` is ported by hand to `spt-5.0`: the port's code has the same shape, but
   calls `UMath` (src/BetterBepInEx/UMath.cs) where main calls `Mathf`/`Rect`/`Color` members,
@@ -37,7 +38,7 @@ scripts\pack.ps1 -SPTPath <SPT root> -Install   # also copy the DLL into that in
   Never put a README in a release zip.
 - Tests: tests/BetterBepInEx.Tests (xUnit, net10.0) cover the Unity-free code in
   src/BetterBepInEx/Core. On spt-5.0 the test project does not build (Core\Hotkeys.cs uses
-  `KeyCode`).
+  `KeyCode`). release-2.0.1 leaves that file out, so its tests run: `dotnet test tests/BetterBepInEx.Tests`.
 
 ## Releasing
 
@@ -84,17 +85,14 @@ them, and ask before removing either.
 
 ## Next up (left off 2026-12-23)
 
-The user builds and publishes the full 2.0.1 at home, on the SPT 5 machine:
+2.0.1 is done: full release on GitHub, and on the Forge with the Russian add-on. Still open:
 
-1. `git fetch`, `git switch release-2.0.1`, `git pull`, then `scripts\pack.ps1 -SPTPath <SPT 5 root> -Install`.
-   This is the first compile of the language support on SPT 5, so expect possible errors.
-2. Unzip https://github.com/JoelHauser/BBE-RU/releases/tag/v1.0.0 into the same install and open F12: the menu should be
-   Russian. Look for cut-off text. Set General > Language to English, restart, check again.
-3. `powershell -ExecutionPolicy Bypass -File scripts\publish-2.0.1.ps1` (never run for real yet). Notes: scripts/notes-2.0.1.md.
-4. Afterwards: take "not out yet" and the pre-release warning out of BBE-RU's README and release notes.
-
-Still open after that: zzzzNIKOzzzz's OK for the add-on and a native check of the last 24 texts in ru.txt; memory
-numbers from liquidwarp; porting language support to spt-5.0 and main (4.1).
+1. Port language support from `release-2.0.1` (ba9f4a7) to spt-5.0, then to main (4.1). Until then a build
+   from spt-5.0 has no Language setting, so releasing one would take the translation away.
+2. Check F12 in game on 2.0.1, in Russian and in English. The language support was released without a run in game.
+3. zzzzNIKOzzzz's OK for the add-on, and a native check of the last 24 texts in ru.txt.
+4. Memory numbers from liquidwarp.
+5. The redesign (see Menu styles).
 
 ## State (2026-12-23)
 
@@ -111,20 +109,19 @@ numbers from liquidwarp; porting language support to spt-5.0 and main (4.1).
   gets some, `NoOptions` if it has none, including BeginHorizontal/BeginVertical/BeginScrollView: the
   generated wrappers turn a null into a new empty IL2CPP array. The cache key is a tuple, not a Vector3.
   Those last two are liquidwarp's patch (https://github.com/liquidwarp); 2db8d4b wrongly took null to be free.
-  The released 2.0.0 zip still has the problem. main (Mono) is not affected: nothing to port.
-- 2.0.1 = the v2.0.0 tag plus that fix only (no typed percent, no menu styles), branch `release-2.0.1`.
-  PRE-RELEASED 2026-12-23 as `v2.0.1` with liquidwarp's own build, compared with 2.0.0 by decompiling: only
-  this fix differs. No memory numbers received yet. spt-5.0 itself is not yet compiled on SPT 5.
-- The v2.0.1 pre-release (853a126) is to be REPLACED by a full 2.0.1 = liquidwarp's fixes + language support
-  (`release-2.0.1`, ba9f4a7): Core/MenuLang.cs, setting General > Language, add-ons are text files in
+  Fixed in 2.0.1; the 2.0.0 zip still has the problem. main (Mono) is not affected: nothing to port.
+- spt-5.0 with that fix compiles on SPT 5 (2026-12-23); not run in game.
+- 2.0.1 = the v2.0.0 tag plus that fix and language support (no typed percent, no menu styles), branch
+  `release-2.0.1`. RELEASED in full 2026-12-23 (tag `v2.0.1` at 2ca8d06, replacing the pre-release at 853a126;
+  1.1.0 stays the latest release), and on the Forge. Compiled on SPT 5, 135 tests pass, and an offline render
+  in Russian had nothing cut off at normal size. At text size 1.3 in a narrow window the Russian title bar
+  runs off the right edge. liquidwarp ran the memory fix in game; the language support is not confirmed in game.
+- Language support: Core/MenuLang.cs, setting General > Language, add-ons are text files in
   `BepInEx\plugins\BetterBepInEx\lang`, each in its own zip (scripts/pack-lang.ps1). Text in code must go through
-  `MenuLang.T/F/Count` or `Say`. Next: build with pack.ps1 on SPT 5, try in game, replace zip + tag + notes.
-  Not yet on spt-5.0 or main.
-- To publish the full 2.0.1 on the SPT 5 machine, from `release-2.0.1`: pack.ps1 -Install, try F12 in game, then
-  `scripts\publish-2.0.1.ps1` (replaces zip, tag and notes; refuses a build without language support).
+  `MenuLang.T/F/Count` or `Say`. Not yet on spt-5.0 or main.
 - Russian add-on: own repo https://github.com/JoelHauser/BBE-RU, 1.0.0 released 2026-12-23 at the user's request,
   translation by zzzzNIKOzzzz. 24 texts at the end of ru.txt are Claude's own Russian and need a native check.
-  After changing it, copy ru.txt to lang\ here and run the tests: they check it against the code. When the full
-  2.0.1 is out, take "not out yet" out of BBE-RU's release notes and README.
+  After changing it, copy ru.txt to lang\ on `release-2.0.1` and run the tests: they check it against the code. On the
+  Forge with 2.0.1 since 2026-12-23.
 - The v2.0.0 release page says "Everything from 1.1.0", but its zip predates the typed percent.
 - Deferred: a per-row Ignore/Unignore button (sp-mod.com issue #4, Antimen777 offered a PR).
