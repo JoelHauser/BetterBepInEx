@@ -5,6 +5,7 @@ using System.Linq;
 using BepInEx;
 using BepInEx.Configuration;
 using BetterBepInEx.Core;
+using Il2CppInterop.Runtime.InteropTypes.Arrays;
 using UnityEngine;
 
 namespace BetterBepInEx
@@ -442,7 +443,7 @@ namespace BetterBepInEx
         /// away. The stock menu writes on every keystroke, which saves the mod's .cfg on every
         /// keystroke and fights you when typing "0." into a float.
         /// </summary>
-        private void DrawEditField(Row row, GUIStyle style, params GUILayoutOption[] options)
+        private void DrawEditField(Row row, GUIStyle style, Il2CppReferenceArray<GUILayoutOption> options)
         {
             bool focused = _focusedName == row.ControlName;
             string shown = _editingRow == row ? _editBuffer : _slideRow == row ? SlideText(row) : ShownValue(row);
@@ -782,7 +783,7 @@ namespace BetterBepInEx
             }
             if (caps.Length > 0 && !capturing && !row.IsMenuHotkey)
             {
-                if (GUILayout.Button(UnbindLabel, _skin.IconButton))
+                if (GUILayout.Button(UnbindLabel, _skin.IconButton, NoOptions))
                 {
                     _model.Write(row, row.Kind == RowKind.Shortcut ? Hotkeys.Empty(row.Setting.SettingType) : KeyCode.None);
                 }

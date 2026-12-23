@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using BepInEx.Configuration;
 using BetterBepInEx.Core;
+using Il2CppInterop.Runtime.InteropTypes.Arrays;
 using UnityEngine;
 
 namespace BetterBepInEx
@@ -83,10 +84,14 @@ namespace BetterBepInEx
         private Vector2 _lastStockColumns;
 
         // GUILayout options are objects, and each call's params array is another: made once here
-        // rather than several times per row on every event.
-        private static readonly GUILayoutOption[] Expand = { GUILayout.ExpandWidth(true) };
-        private static readonly GUILayoutOption[] NoExpand = { GUILayout.ExpandWidth(false) };
-        private readonly Dictionary<Vector3, GUILayoutOption[]> _options = new Dictionary<Vector3, GUILayoutOption[]>();
+        // rather than several times per row on every event. They have to be IL2CPP arrays: given a
+        // managed GUILayoutOption[], the interop copies it into a new IL2CPP array on every call.
+        // A Label or Button with no options does the same with an empty one, so pass NoOptions.
+        // BeginHorizontal, BeginVertical and BeginScrollView without options pass null, which is free.
+        private static readonly Il2CppReferenceArray<GUILayoutOption> Expand = new[] { GUILayout.ExpandWidth(true) };
+        private static readonly Il2CppReferenceArray<GUILayoutOption> NoOptions = new Il2CppReferenceArray<GUILayoutOption>(0);
+        private static readonly Il2CppReferenceArray<GUILayoutOption> NoExpand = new[] { GUILayout.ExpandWidth(false) };
+        private readonly Dictionary<Vector3, Il2CppReferenceArray<GUILayoutOption>> _options = new Dictionary<Vector3, Il2CppReferenceArray<GUILayoutOption>>();
 
         private enum Opt
         {
@@ -97,10 +102,10 @@ namespace BetterBepInEx
             SearchWidth,
         }
 
-        private GUILayoutOption[] Opts(Opt kind, float a, float b = 0f)
+        private Il2CppReferenceArray<GUILayoutOption> Opts(Opt kind, float a, float b = 0f)
         {
             Vector3 key = new Vector3 { x = (float)kind, y = a, z = b };
-            if (_options.TryGetValue(key, out GUILayoutOption[] options))
+            if (_options.TryGetValue(key, out Il2CppReferenceArray<GUILayoutOption> options))
             {
                 return options;
             }
@@ -131,7 +136,7 @@ namespace BetterBepInEx
             return options;
         }
 
-        private GUILayoutOption[] W(float width) => Opts(Opt.Width, width);
+        private Il2CppReferenceArray<GUILayoutOption> W(float width) => Opts(Opt.Width, width);
 
         private readonly GUI.WindowFunction _drawBackdrop;
         private readonly GUI.WindowFunction _drawWindow;
@@ -607,7 +612,7 @@ namespace BetterBepInEx
             }
             GUI.enabled = true;
             GUILayout.Space(U(6));
-            if (GUILayout.Button(CloseLabel, _skin.IconButton))
+            if (GUILayout.Button(CloseLabel, _skin.IconButton, NoOptions))
             {
                 _stock.DisplayingWindow = false;
             }
@@ -625,7 +630,7 @@ namespace BetterBepInEx
         /// is typed, a × at its right end that clears it. The × lives inside the box so the title
         /// bar does not shift when typing starts, as a separate Clear button made it.
         /// </summary>
-        private string SearchBox(string control, string text, GUIContent hint, GUIStyle style, out bool cleared, params GUILayoutOption[] options)
+        private string SearchBox(string control, string text, GUIContent hint, GUIStyle style, out bool cleared, Il2CppReferenceArray<GUILayoutOption> options)
         {
             _fieldContent.text = text;
             Rect field = GUILayoutUtility.GetRect(_fieldContent, style, options);
@@ -830,7 +835,7 @@ namespace BetterBepInEx
 
             if (_sideFavorites.Count > 0)
             {
-                GUILayout.Label(Cached("FAVORITES"), _skin.SidebarHeader);
+                GUILayout.Label(Cached("FAVORITES"), _skin.SidebarHeader, NoOptions);
                 foreach (Page page in _sideFavorites)
                 {
                     SidebarPage(page);
@@ -839,7 +844,7 @@ namespace BetterBepInEx
 
             GUILayout.BeginHorizontal();
             int listed = ShowHidden ? _model.Pages.Count : _model.Pages.Count - _hiddenListCount;
-            GUILayout.Label(CountedLabel("MODS  ", listed, 1), _skin.SidebarHeader);
+            GUILayout.Label(CountedLabel("MODS  ", listed, 1), _skin.SidebarHeader, NoOptions);
             GUILayout.FlexibleSpace();
             if (GUILayout.Button(Cached(_modsChangedOnly ? "Changed only" : "All"), _skin.SidebarToggle, NoExpand))
             {
@@ -889,7 +894,7 @@ namespace BetterBepInEx
             GUILayout.Space(_sideBottomSpace);
             if (_sideShown == 0)
             {
-                GUILayout.Label(Cached(_modsChangedOnly ? "No mod has a changed setting." : "No mod matches."), _skin.Small);
+                GUILayout.Label(Cached(_modsChangedOnly ? "No mod has a changed setting." : "No mod matches."), _skin.Small, NoOptions);
             }
 
             GUILayout.EndScrollView();
@@ -1106,7 +1111,7 @@ namespace BetterBepInEx
             {
                 // SPT 5: GUIStyleState.textColor's getter is an icall the loader can't resolve; restore the known colour instead.
                 _skin.Status.normal.textColor = _statusIsError ? Skin.Danger : Skin.Accent;
-                GUILayout.Label(_status, _skin.Status);
+                GUILayout.Label(_status, _skin.Status, NoOptions);
                 _skin.Status.normal.textColor = Skin.MutedColor;
             }
             GUILayout.FlexibleSpace();
@@ -1335,7 +1340,7 @@ namespace BetterBepInEx
         /// arms the button for four seconds and relabels it "<paramref name="armedPrefix"/>N?"; the
         /// second does it. The armed label is only made while armed.
         /// </summary>
-        private bool Confirm(object key, string label, string armedPrefix, int count, int slot, GUIStyle style, params GUILayoutOption[] options)
+        private bool Confirm(object key, string label, string armedPrefix, int count, int slot, GUIStyle style, Il2CppReferenceArray<GUILayoutOption> options)
         {
             bool armed = Equals(_confirmKey, key) && Time.realtimeSinceStartup - _confirmTime < 4f;
             GUIContent content = armed ? CountedLabel(armedPrefix, count, slot, "?") : Cached(label);
