@@ -101,5 +101,13 @@ them, and ask before removing either.
 - 2.0.1 = the v2.0.0 tag plus that fix only (no typed percent, no menu styles), branch `release-2.0.1`.
   PRE-RELEASED 2026-12-23 as `v2.0.1` with liquidwarp's own build, compared with 2.0.0 by decompiling: only
   this fix differs. No memory numbers received yet. spt-5.0 itself is not yet compiled on SPT 5.
+- The v2.0.1 pre-release (853a126) is to be REPLACED by a full 2.0.1 = liquidwarp's fixes + language support
+  (`release-2.0.1`, ba9f4a7): Core/MenuLang.cs, setting General > Language, add-ons are text files in
+  `BepInEx\plugins\BetterBepInEx\lang`, each in its own zip (scripts/pack-lang.ps1). Text in code must go through
+  `MenuLang.T/F/Count` or `Say`. Next: build with pack.ps1 on SPT 5, try in game, replace zip + tag + notes.
+  Not yet on spt-5.0 or main.
+- Russian add-on: made from zzzzNIKOzzzz's fork (https://github.com/zzzzNIKOzzzz/BetterBepInExRU), kept in
+  Desktop\BetterBepInEx-Russian on the work laptop. Don't commit or publish it until they agree. 24 texts are
+  Claude's own Russian (last part of ru.txt) and need their check.
 - The v2.0.0 release page says "Everything from 1.1.0", but its zip predates the typed percent.
 - Deferred: a per-row Ignore/Unignore button (sp-mod.com issue #4, Antimen777 offered a PR).
