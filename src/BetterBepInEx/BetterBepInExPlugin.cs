@@ -1,5 +1,7 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
+using System.IO;
 using System.Linq;
 using System.Reflection;
 using BepInEx;
@@ -7,6 +9,7 @@ using SPTushonka.Reflection.Il2Cpp;
 using BepInEx.Unity.IL2CPP;
 using BepInEx.Configuration;
 using BepInEx.Logging;
+using BetterBepInEx.Core;
 using ConfigurationManager;
 using HarmonyLib;
 using UnityEngine;
@@ -14,6 +17,9 @@ using StockCM = ConfigurationManager.ConfigurationManager;
 
 namespace BetterBepInEx
 {
+    // The game has a global-namespace type with this name; see MenuWindow.Snapshot.cs.
+    using Paths = BepInEx.Paths;
+
     /// <summary>
     /// Replaces the window of the F12 menu (BepInEx Configuration Manager, as SPT ships it) with
     /// a larger one: a sidebar of mods, search across every setting, changed-from-default markers,
@@ -43,6 +49,7 @@ namespace BetterBepInEx
         internal static BetterBepInExPlugin Instance;
 
         internal ConfigEntry<bool> UseNewMenu;
+        internal ConfigEntry<string> Language;
         internal ConfigEntry<bool> HoldPlayer;
         internal ConfigEntry<bool> DimBackground;
         internal ConfigEntry<bool> ClickOffToPlay;
@@ -83,6 +90,35 @@ namespace BetterBepInEx
         /// <summary>True when this menu is drawing in place of the stock window.</summary>
         internal static bool Active => Instance != null && Instance._ready && Instance.UseNewMenu.Value;
 
+        /// <summary>
+        /// Loads the language add-on, if there is one. First in Load: the menu's labels are made in
+        /// the language in use when they are first needed, which is also why a change takes a restart.
+        /// </summary>
+        private void BindLanguage()
+        {
+            List<string> folders = new List<string> { Path.Combine(Paths.PluginPath, "BetterBepInEx", "lang") };
+            string own = Path.GetDirectoryName(typeof(BetterBepInExPlugin).Assembly.Location);
+            if (!string.IsNullOrEmpty(own))
+            {
+                folders.Add(Path.Combine(own, "lang"));
+            }
+            List<MenuLangFile> files = MenuLang.Find(folders, message => Logger.LogWarning(message));
+
+            List<string> names = new List<string> { MenuLang.Auto, MenuLang.English };
+            names.AddRange(files.Select(f => f.Name));
+            Language = Config.Bind("General", "Language", MenuLang.Auto, new ConfigDescription(
+                "The menu's language, from the language add-ons you have installed. Auto uses the one you installed. "
+                + "Restart the game to see a change. Other mods' settings stay in the language their authors wrote.",
+                new AcceptableValueList<string>(names.ToArray())));
+
+            MenuLangFile file = MenuLang.Choose(files, Language.Value, CultureInfo.CurrentUICulture.TwoLetterISOLanguageName);
+            MenuLang.Use(file);
+            if (file != null)
+            {
+                Logger.LogInfo("Language: " + file.Name + ", " + file.Texts.Count + " texts from " + file.Path);
+            }
+        }
+
         public override void Load()
         {
             Logger = Log;
@@ -105,6 +141,7 @@ namespace BetterBepInEx
             AddComponent<BetterBepInExPluginRunner>();
             Instance = this;
 
+            BindLanguage();
             UseNewMenu = Config.Bind("General", "Use the new menu", true,
                 "Show this menu when F12 is pressed. Off brings back the stock menu straight away.");
             HoldPlayer = Config.Bind("General", "Hold the player still while open", true,

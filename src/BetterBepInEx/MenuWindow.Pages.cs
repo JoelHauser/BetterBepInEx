@@ -20,19 +20,19 @@ namespace BetterBepInEx
     {
         private static readonly RowFilter[] Filters = { RowFilter.All, RowFilter.Changed };
 
-        private static readonly GUIContent HiddenTag = new GUIContent("HIDDEN",
-            "The mod's author keeps this setting off the menu, often to work around a conflict or another "
-            + "problem. Change it only if the author tells you to.");
+        private static readonly GUIContent HiddenTag = new GUIContent(MenuLang.T("HIDDEN"),
+            MenuLang.T("The mod's author keeps this setting off the menu, often to work around a conflict or another "
+            + "problem. Change it only if the author tells you to."));
 
-        private static readonly GUIContent HiddenNote = new GUIContent(
+        private static readonly GUIContent HiddenNote = new GUIContent(MenuLang.T(
             "The author keeps these off the menu, often to fix a conflict or another problem. "
-            + "They show here because Show advanced is on. Change one only if the author tells you to.");
+            + "They show here because Show advanced is on. Change one only if the author tells you to."));
 
         private static readonly string[] FilterNames = { "All  ", "Changed  " };
 
-        private static readonly GUIContent FavoriteLabel = new GUIContent("Favorite", "Listed under Favorites at the top of the mods list. Click to remove it.");
-        private static readonly GUIContent AddFavoriteLabel = new GUIContent("Add to favorites", "List this mod under Favorites at the top of the mods list");
-        private static readonly GUIContent WebsiteLabel = new GUIContent("Website", "Open this mod's website");
+        private static readonly GUIContent FavoriteLabel = new GUIContent(MenuLang.T("Favorite"), MenuLang.T("Listed under Favorites at the top of the mods list. Click to remove it."));
+        private static readonly GUIContent AddFavoriteLabel = new GUIContent(MenuLang.T("Add to favorites"), MenuLang.T("List this mod under Favorites at the top of the mods list"));
+        private static readonly GUIContent WebsiteLabel = new GUIContent(MenuLang.T("Website"), MenuLang.T("Open this mod's website"));
 
         /// <summary>What a list was last built from. The same again means the same rows, so it is not built again.</summary>
         private struct ListSource
@@ -75,7 +75,7 @@ namespace BetterBepInEx
         private bool _chipsShowHidden;
 
         private const string ModSearchControl = "bbeModSearch";
-        private static readonly GUIContent ModSearchHint = new GUIContent("Search this mod");
+        private static readonly GUIContent ModSearchHint = new GUIContent(MenuLang.T("Search this mod"));
 
         /// <summary>The search box on a mod's page: what is typed there, and the query made of it.</summary>
         private string _modSearch = string.Empty;
@@ -250,7 +250,7 @@ namespace BetterBepInEx
         private GUIContent AdvancedChipLabel()
         {
             GUIContent label = CountedLabel("+", _filterHiddenCount, 22, " advanced");
-            label.tooltip = "Settings this list leaves out. Click to turn on Show advanced.";
+            label.tooltip = MenuLang.T("Settings this list leaves out. Click to turn on Show advanced.");
             return label;
         }
 
@@ -337,7 +337,7 @@ namespace BetterBepInEx
             GUI.enabled = page.ChangedCount > 0;
             if (Confirm(page, "Reset mod", "Reset ", page.ChangedCount, 50, _skin.GhostDanger, NoExpand))
             {
-                ResetRows(page.Rows, "reset " + page.DisplayName);
+                ResetRows(page.Rows, MenuLang.F("reset {0}", page.DisplayName));
             }
             GUI.enabled = true;
             GUILayout.EndHorizontal();
@@ -389,7 +389,7 @@ namespace BetterBepInEx
 
         private void DrawSearchResults()
         {
-            Header(Cached("Search results"), _searchSummary);
+            Header(Say("Search results"), _searchSummary);
             DrawFilterBar(_searchResults);
             if (BuildingList(PageSearch) && AddByPage(_searchResults, null) == 0)
             {
@@ -406,13 +406,13 @@ namespace BetterBepInEx
         {
             GUILayout.BeginHorizontal(NoOptions);
             GUILayout.BeginVertical(NoOptions);
-            Header(Cached("Changed settings"), Cached("Every setting that is not at its default, across all mods."));
+            Header(Say("Changed settings"), Say("Every setting that is not at its default, across all mods."));
             GUILayout.EndVertical();
             GUILayout.FlexibleSpace();
             GUI.enabled = _model.ChangedCount > 0;
             if (Confirm(PageChanged, "Reset all", "Reset all ", _model.ChangedCount, 51, _skin.GhostDanger, NoExpand))
             {
-                ResetRows(new List<Row>(_model.ChangedRows), "reset every mod");
+                ResetRows(new List<Row>(_model.ChangedRows), MenuLang.T("reset every mod"));
             }
             GUI.enabled = true;
             GUILayout.EndHorizontal();
@@ -430,7 +430,7 @@ namespace BetterBepInEx
         private void DrawKeybinds()
         {
             int conflicts = _model.ConflictGroups.Count;
-            Header(Cached("Keybinds"), Cached(conflicts == 0
+            Header(Say("Keybinds"), Say(conflicts == 0
                 ? "Every key bound by a mod. No two settings share a key."
                 : "Every key bound by a mod. Keys that more than one setting uses come first; every mod bound to one reacts to it."));
             GUILayout.Space(U(6));
@@ -443,7 +443,7 @@ namespace BetterBepInEx
                 {
                     if (!_conflictLabels.TryGetValue(group, out GUIContent title))
                     {
-                        title = new GUIContent(ShortcutText(group[0].Setting.Get()) + "   used by " + group.Count + " settings");
+                        title = new GUIContent(ShortcutText(group[0].Setting.Get()) + "   " + MenuLang.Count(group.Count, "used by {0} setting", "used by {0} settings"));
                         _conflictLabels[group] = title;
                     }
                     // Every conflict heading is one line in one style: one height, kept under one
@@ -806,7 +806,7 @@ namespace BetterBepInEx
             GUILayout.Space(_bottomSpace);
             if (_listEmpty != null)
             {
-                EmptyNote(_listEmpty);
+                EmptyNote(MenuLang.T(_listEmpty));
             }
             GUILayout.Space(U(32));
             GUILayout.EndVertical();
@@ -958,7 +958,7 @@ namespace BetterBepInEx
             {
                 _model.History.EndGroup();
             }
-            SetStatus("Reset " + n + Plural(n, " setting", " settings") + ". Ctrl+Z undoes it.");
+            SetStatus(MenuLang.F("Reset {0}. Ctrl+Z undoes it.", MenuLang.Count(n, "{0} setting", "{0} settings")));
         }
 
         // ------------------------------------------------------------------ one setting
@@ -1001,7 +1001,7 @@ namespace BetterBepInEx
             {
                 if (row.ResetLabel == null)
                 {
-                    row.ResetLabel = new GUIContent("Reset", "Back to " + DefaultText(row));
+                    row.ResetLabel = new GUIContent(MenuLang.T("Reset"), MenuLang.F("Back to {0}", DefaultText(row)));
                 }
                 if (GUILayout.Button(row.ResetLabel, _skin.LinkButton, NoExpand))
                 {
@@ -1023,7 +1023,7 @@ namespace BetterBepInEx
             GUI.enabled = enabled && !row.IsReadOnly;
             if (_failedRows.Contains(row))
             {
-                GUILayout.Label("This setting failed to draw. The BepInEx log has the error.", _skin.Small, NoOptions);
+                GUILayout.Label(MenuLang.T("This setting failed to draw. The BepInEx log has the error."), _skin.Small, NoOptions);
             }
             else
             {
@@ -1077,11 +1077,11 @@ namespace BetterBepInEx
                 }
                 if (advanced)
                 {
-                    GUILayout.Label(Cached("ADVANCED"), _skin.Tag, NoExpand);
+                    GUILayout.Label(Say("ADVANCED"), _skin.Tag, NoExpand);
                 }
                 if (readOnly)
                 {
-                    GUILayout.Label(Cached("READ ONLY"), _skin.Tag, NoExpand);
+                    GUILayout.Label(Say("READ ONLY"), _skin.Tag, NoExpand);
                 }
                 GUILayout.FlexibleSpace();
                 GUILayout.EndHorizontal();
@@ -1091,9 +1091,9 @@ namespace BetterBepInEx
                 if (!_conflictLabels.TryGetValue(others, out GUIContent note))
                 {
                     Row first = others[0];
-                    note = new GUIContent("Same key as " + first.Page.DisplayName + " › " + first.Name.text
-                                          + (others.Count > 1 ? "  (+" + (others.Count - 1) + " more)" : string.Empty),
-                        "Open the Keybinds page");
+                    note = new GUIContent(MenuLang.F("Same key as {0} › {1}", first.Page.DisplayName, first.Name.text)
+                                          + (others.Count > 1 ? "  " + MenuLang.F("(+{0} more)", others.Count - 1) : string.Empty),
+                        MenuLang.T("Open the Keybinds page"));
                     _conflictLabels[others] = note;
                 }
                 // Wraps instead of widening the row, so it never pushes the control column over.
@@ -1113,13 +1113,13 @@ namespace BetterBepInEx
                 case RowKind.KeyCode:
                     return ShortcutText(def);
                 case RowKind.Bool:
-                    return def is bool b && b ? "on" : "off";
+                    return def is bool b && b ? MenuLang.T("on") : MenuLang.T("off");
                 case RowKind.Enum:
                 case RowKind.List:
                     return SettingsModel.OptionText(def);
                 default:
-                    string s = def == null ? "nothing" : Convert.ToString(def, System.Globalization.CultureInfo.InvariantCulture);
-                    return s.Length > 60 ? s.Substring(0, 60) + "..." : s.Length == 0 ? "empty" : s;
+                    string s = def == null ? MenuLang.T("nothing") : Convert.ToString(def, System.Globalization.CultureInfo.InvariantCulture);
+                    return s.Length > 60 ? s.Substring(0, 60) + "..." : s.Length == 0 ? MenuLang.T("empty") : s;
             }
         }
     }

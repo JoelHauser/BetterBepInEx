@@ -76,6 +76,7 @@ namespace BetterBepInEx
         private readonly HashSet<Row> _failedRows = new HashSet<Row>();
         private readonly Dictionary<int, GUIContent> _countLabels = new Dictionary<int, GUIContent>();
         private readonly Dictionary<string, GUIContent> _cachedLabels = new Dictionary<string, GUIContent>();
+        private readonly Dictionary<string, GUIContent> _sayLabels = new Dictionary<string, GUIContent>();
 
         /// <summary>Width of the value column. Fixed per frame, so every row's control lines up.</summary>
         private float _valueWidth = 400f;
@@ -155,12 +156,12 @@ namespace BetterBepInEx
         /// </summary>
         private int _listStamp;
 
-        private static readonly GUIContent CloseLabel = new GUIContent("×", "Close (F12)");
-        private static readonly GUIContent SearchHint = new GUIContent("Search every setting   Ctrl+F");
-        private static readonly GUIContent ModFilterHint = new GUIContent("Filter mods");
-        private static readonly GUIContent TitleLabel = new GUIContent("Mod Settings");
-        private static readonly GUIContent UndoLabel = new GUIContent("Undo");
-        private static readonly GUIContent RedoLabel = new GUIContent("Redo");
+        private static readonly GUIContent CloseLabel = new GUIContent("×", MenuLang.T("Close (F12)"));
+        private static readonly GUIContent SearchHint = new GUIContent(MenuLang.T("Search every setting   Ctrl+F"));
+        private static readonly GUIContent ModFilterHint = new GUIContent(MenuLang.T("Filter mods"));
+        private static readonly GUIContent TitleLabel = new GUIContent(MenuLang.T("Mod Settings"));
+        private static readonly GUIContent UndoLabel = new GUIContent(MenuLang.T("Undo"));
+        private static readonly GUIContent RedoLabel = new GUIContent(MenuLang.T("Redo"));
 
         public MenuWindow(BetterBepInExPlugin plugin, StockManager stock, SettingsModel model)
         {
@@ -620,10 +621,10 @@ namespace BetterBepInEx
             GUILayout.EndHorizontal();
         }
 
-        private static readonly GUIContent ClearLabel = new GUIContent("×", "Clear");
-        private static readonly GUIContent AdvancedLabel = new GUIContent("Show advanced",
-            "List the settings, and the mods, that their authors mark as advanced or hide from the menu. "
-            + "They are tagged where they appear. Search always finds them.");
+        private static readonly GUIContent ClearLabel = new GUIContent("×", MenuLang.T("Clear"));
+        private static readonly GUIContent AdvancedLabel = new GUIContent(MenuLang.T("Show advanced"),
+            MenuLang.T("List the settings, and the mods, that their authors mark as advanced or hide from the menu. "
+            + "They are tagged where they appear. Search always finds them."));
         private readonly GUIContent _fieldContent = new GUIContent();
 
         /// <summary>
@@ -682,9 +683,9 @@ namespace BetterBepInEx
 
         // The tooltips are rebuilt only when the next undo or redo changes, not on every event.
         private string _undoTipFor;
-        private string _undoTip = "Nothing to undo";
+        private string _undoTip = MenuLang.T("Nothing to undo");
         private string _redoTipFor;
-        private string _redoTip = "Nothing to redo";
+        private string _redoTip = MenuLang.T("Nothing to redo");
 
         private string UndoTip()
         {
@@ -692,7 +693,7 @@ namespace BetterBepInEx
             if (!ReferenceEquals(label, _undoTipFor))
             {
                 _undoTipFor = label;
-                _undoTip = label == null ? "Nothing to undo" : "Undo " + label + "  (Ctrl+Z)";
+                _undoTip = label == null ? MenuLang.T("Nothing to undo") : MenuLang.F("Undo {0}  (Ctrl+Z)", label);
             }
             return _undoTip;
         }
@@ -703,7 +704,7 @@ namespace BetterBepInEx
             if (!ReferenceEquals(label, _redoTipFor))
             {
                 _redoTipFor = label;
-                _redoTip = label == null ? "Nothing to redo" : "Redo " + label + "  (Ctrl+Y)";
+                _redoTip = label == null ? MenuLang.T("Nothing to redo") : MenuLang.F("Redo {0}  (Ctrl+Y)", label);
             }
             return _redoTip;
         }
@@ -744,8 +745,8 @@ namespace BetterBepInEx
                     last = row.Page;
                 }
             }
-            return _searchResults.Count == 0 ? "No setting matches."
-                : _searchResults.Count + Plural(_searchResults.Count, " setting", " settings") + " in " + mods + Plural(mods, " mod", " mods");
+            return _searchResults.Count == 0 ? MenuLang.T("No setting matches.")
+                : MenuLang.Count(_searchResults.Count, "{0} setting", "{0} settings") + " " + MenuLang.Count(mods, "in {0} mod", "in {0} mods");
         }
 
         private void FindSearchResults()
@@ -836,7 +837,7 @@ namespace BetterBepInEx
 
             if (_sideFavorites.Count > 0)
             {
-                GUILayout.Label(Cached("FAVORITES"), _skin.SidebarHeader, NoOptions);
+                GUILayout.Label(Say("FAVORITES"), _skin.SidebarHeader, NoOptions);
                 foreach (Page page in _sideFavorites)
                 {
                     SidebarPage(page);
@@ -847,7 +848,7 @@ namespace BetterBepInEx
             int listed = ShowHidden ? _model.Pages.Count : _model.Pages.Count - _hiddenListCount;
             GUILayout.Label(CountedLabel("MODS  ", listed, 1), _skin.SidebarHeader, NoOptions);
             GUILayout.FlexibleSpace();
-            if (GUILayout.Button(Cached(_modsChangedOnly ? "Changed only" : "All"), _skin.SidebarToggle, NoExpand))
+            if (GUILayout.Button(Say(_modsChangedOnly ? "Changed only" : "All"), _skin.SidebarToggle, NoExpand))
             {
                 _modsChangedOnly = !_modsChangedOnly;
             }
@@ -895,7 +896,7 @@ namespace BetterBepInEx
             GUILayout.Space(_sideBottomSpace);
             if (_sideShown == 0)
             {
-                GUILayout.Label(Cached(_modsChangedOnly ? "No mod has a changed setting." : "No mod matches."), _skin.Small, NoOptions);
+                GUILayout.Label(Say(_modsChangedOnly ? "No mod has a changed setting." : "No mod matches."), _skin.Small, NoOptions);
             }
 
             GUILayout.EndScrollView();
@@ -925,7 +926,7 @@ namespace BetterBepInEx
                 }
                 if (byAuthor)
                 {
-                    GUIContent author = Cached(string.IsNullOrEmpty(page.Author) ? "OTHER" : page.AuthorUpper);
+                    GUIContent author = string.IsNullOrEmpty(page.Author) ? Say("OTHER") : Cached(page.AuthorUpper);
                     if (author != lastAuthor)
                     {
                         _sideEntries.Add(new SideEntry { Header = author });
@@ -993,7 +994,7 @@ namespace BetterBepInEx
         private void SidebarItem(string key, string label, int count, GUIStyle badge)
         {
             bool selected = _query.IsEmpty && _page == key;
-            if (SidebarButton(Cached(label), selected, count, badge, false))
+            if (SidebarButton(Say(label), selected, count, badge, false))
             {
                 Select(key);
             }
@@ -1078,8 +1079,19 @@ namespace BetterBepInEx
             int key = -(slot * 1000003 + count + 1);
             if (!_countLabels.TryGetValue(key, out GUIContent c))
             {
-                c = new GUIContent(prefix + count.ToString(CultureInfo.InvariantCulture) + suffix);
+                c = new GUIContent(MenuLang.Padded(prefix) + count.ToString(CultureInfo.InvariantCulture) + MenuLang.Padded(suffix));
                 _countLabels[key] = c;
+            }
+            return c;
+        }
+
+        /// <summary>The menu's own text, in its language. Cached is for text that is not the menu's, such as an author's name.</summary>
+        private GUIContent Say(string english)
+        {
+            if (!_sayLabels.TryGetValue(english, out GUIContent c))
+            {
+                c = new GUIContent(MenuLang.T(english));
+                _sayLabels[english] = c;
             }
             return c;
         }
@@ -1322,7 +1334,7 @@ namespace BetterBepInEx
             CommitEdit();
             if (_model.Undo(out string label))
             {
-                SetStatus("Undid " + label + ".");
+                SetStatus(MenuLang.F("Undid {0}.", label));
             }
         }
 
@@ -1332,7 +1344,7 @@ namespace BetterBepInEx
             CommitEdit();
             if (_model.Redo(out string label))
             {
-                SetStatus("Redid " + label + ".");
+                SetStatus(MenuLang.F("Redid {0}.", label));
             }
         }
 
@@ -1344,7 +1356,7 @@ namespace BetterBepInEx
         private bool Confirm(object key, string label, string armedPrefix, int count, int slot, GUIStyle style, Il2CppReferenceArray<GUILayoutOption> options)
         {
             bool armed = Equals(_confirmKey, key) && Time.realtimeSinceStartup - _confirmTime < 4f;
-            GUIContent content = armed ? CountedLabel(armedPrefix, count, slot, "?") : Cached(label);
+            GUIContent content = armed ? CountedLabel(armedPrefix, count, slot, "?") : Say(label);
             if (!GUILayout.Button(content, armed ? _skin.ButtonDanger : style, options))
             {
                 return false;
@@ -1367,7 +1379,7 @@ namespace BetterBepInEx
             {
                 if (mainKey == KeyCode.None)
                 {
-                    return "Not bound";
+                    return MenuLang.T("Not bound");
                 }
                 string text = string.Empty;
                 foreach (KeyCode modifier in modifiers)
@@ -1378,9 +1390,9 @@ namespace BetterBepInEx
             }
             if (value is KeyCode key)
             {
-                return key == KeyCode.None ? "Not bound" : KeyName(key);
+                return key == KeyCode.None ? MenuLang.T("Not bound") : KeyName(key);
             }
-            return value == null ? "Not bound" : value.ToString();
+            return value == null ? MenuLang.T("Not bound") : value.ToString();
         }
 
         /// <summary>A key's name as printed on a keyboard rather than as Unity spells it.</summary>
@@ -1390,38 +1402,38 @@ namespace BetterBepInEx
             {
                 case KeyCode.LeftControl:
                 case KeyCode.RightControl:
-                    return "Ctrl";
+                    return MenuLang.T("Ctrl");
                 case KeyCode.LeftShift:
                 case KeyCode.RightShift:
-                    return "Shift";
+                    return MenuLang.T("Shift");
                 case KeyCode.LeftAlt:
                 case KeyCode.RightAlt:
-                    return "Alt";
+                    return MenuLang.T("Alt");
                 case KeyCode.AltGr:
-                    return "AltGr";
+                    return MenuLang.T("AltGr");
                 case KeyCode.LeftWindows:
                 case KeyCode.RightWindows:
-                    return "Win";
+                    return MenuLang.T("Win");
                 case KeyCode.Return:
-                    return "Enter";
+                    return MenuLang.T("Enter");
                 case KeyCode.Escape:
-                    return "Esc";
+                    return MenuLang.T("Esc");
                 case KeyCode.BackQuote:
                     return "`";
                 case KeyCode.Mouse0:
-                    return "Left mouse";
+                    return MenuLang.T("Left mouse");
                 case KeyCode.Mouse1:
-                    return "Right mouse";
+                    return MenuLang.T("Right mouse");
                 case KeyCode.Mouse2:
-                    return "Middle mouse";
+                    return MenuLang.T("Middle mouse");
                 case KeyCode.UpArrow:
-                    return "Up";
+                    return MenuLang.T("Up");
                 case KeyCode.DownArrow:
-                    return "Down";
+                    return MenuLang.T("Down");
                 case KeyCode.LeftArrow:
-                    return "Left";
+                    return MenuLang.T("Left");
                 case KeyCode.RightArrow:
-                    return "Right";
+                    return MenuLang.T("Right");
             }
             if (key >= KeyCode.Alpha0 && key <= KeyCode.Alpha9)
             {
@@ -1429,18 +1441,17 @@ namespace BetterBepInEx
             }
             if (key >= KeyCode.Keypad0 && key <= KeyCode.Keypad9)
             {
-                return "Num " + (int)(key - KeyCode.Keypad0);
+                return MenuLang.F("Num {0}", (int)(key - KeyCode.Keypad0));
             }
             if (key >= KeyCode.Mouse3 && key <= KeyCode.Mouse6)
             {
                 // Unity's own number, as the .cfg file, the stock menu and mods' descriptions all
                 // write it. Counting from 1 instead showed Mouse3 as "Mouse 4", so a side button
                 // looked bound to the wrong one.
-                return "Mouse " + (int)(key - KeyCode.Mouse0);
+                return MenuLang.F("Mouse {0}", (int)(key - KeyCode.Mouse0));
             }
             return DisplayNames.SplitWords(key.ToString());
         }
 
-        private static string Plural(int n, string one, string many) => n == 1 ? one : many;
     }
 }

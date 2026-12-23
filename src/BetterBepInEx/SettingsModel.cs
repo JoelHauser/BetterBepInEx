@@ -334,7 +334,7 @@ namespace BetterBepInEx
                 List<string> sectionOrder = page.Rows.Where(r => !r.IsHidden).Select(r => r.Section).Distinct().ToList();
                 foreach (string name in sectionOrder)
                 {
-                    Section section = new Section { Name = name, Label = new GUIContent(name.ToUpperInvariant()) };
+                    Section section = new Section { Name = name, Label = new GUIContent((IsOwn(page) ? MenuLang.T(name) : name).ToUpperInvariant()) };
                     section.Rows.AddRange(page.Rows
                         .Where(r => !r.IsHidden && r.Section == name)
                         .OrderByDescending(r => r.Setting.Order)
@@ -343,7 +343,7 @@ namespace BetterBepInEx
                 }
                 if (page.Rows.Any(r => r.IsHidden))
                 {
-                    Section hidden = new Section { Name = HiddenSectionName, Label = new GUIContent(HiddenSectionName), IsHiddenGroup = true };
+                    Section hidden = new Section { Name = HiddenSectionName, Label = new GUIContent(MenuLang.T(HiddenSectionName)), IsHiddenGroup = true };
                     // Still in the mod's section order, the way the sections above are.
                     foreach (IGrouping<string, Row> group in page.Rows.Where(r => r.IsHidden).GroupBy(r => r.Section))
                     {
@@ -411,20 +411,32 @@ namespace BetterBepInEx
             return page;
         }
 
+        /// <summary>This menu's own page: the only mod whose settings a language add-on translates.</summary>
+        private static bool IsOwn(Page page) => page.Guid == BetterBepInExPlugin.PluginGuid;
+
         private Row MakeRow(SettingEntryBase setting, Page page)
         {
             ConfigEntryBase entry = _stock.EntryOf(setting);
             string name = (setting.DispName ?? string.Empty).TrimStart('!');
             string section = setting.Category ?? string.Empty;
+            string description = setting.Description;
+            string english = null;
+            if (IsOwn(page))
+            {
+                // The .cfg keeps the English names; search finds a setting by either.
+                english = SearchQuery.Haystack(name, description);
+                name = MenuLang.T(name);
+                description = MenuLang.T(description);
+            }
             Row row = new Row
             {
                 Setting = setting,
                 Entry = entry,
                 Page = page,
                 Section = section,
-                Name = new GUIContent(name, setting.Description),
+                Name = new GUIContent(name, description),
                 NamePlain = new GUIContent(name),
-                Description = string.IsNullOrEmpty(setting.Description) ? null : setting.Description.Trim(),
+                Description = string.IsNullOrEmpty(description) ? null : description.Trim(),
                 ControlName = "bbeRow" + AllRows.Count,
                 IsAdvanced = setting.IsAdvanced == true,
                 IsReadOnly = setting.ReadOnly == true,
@@ -432,7 +444,7 @@ namespace BetterBepInEx
             row.CanReset = !setting.HideDefaultButton && (setting.DefaultValue != null || setting.SettingType.IsClass)
                            && !row.IsReadOnly;
             row.DescriptionContent = row.Description == null ? null : new GUIContent(row.Description);
-            row.Haystack = SearchQuery.Haystack(page.DisplayName, page.OriginalName, page.Guid, page.Author, section, name, setting.Description);
+            row.Haystack = SearchQuery.Haystack(page.DisplayName, page.OriginalName, page.Guid, page.Author, section, name, description, english);
             row.Kind = Classify(setting, row);
             row.InitDefault();
             return row;
@@ -514,7 +526,7 @@ namespace BetterBepInEx
         {
             if (value == null)
             {
-                return "(none)";
+                return MenuLang.T("(none)");
             }
             if (value is Enum)
             {
@@ -523,7 +535,7 @@ namespace BetterBepInEx
                     && member.GetCustomAttributes(typeof(System.ComponentModel.DescriptionAttribute), false)
                         .FirstOrDefault() is System.ComponentModel.DescriptionAttribute description)
                 {
-                    return description.Description;
+                    return value.GetType().Assembly == typeof(SettingsModel).Assembly ? MenuLang.T(description.Description) : description.Description;
                 }
                 return SpaceOut(value.ToString());
             }

@@ -24,11 +24,11 @@ namespace BetterBepInEx
         }
 
         private static readonly GUIContent ArrowLabel = new GUIContent("▼");
-        private static readonly GUIContent CaptureLabel = new GUIContent("Press a key or combination...   Esc cancels");
-        private static readonly GUIContent NotBoundLabel = new GUIContent("Not bound");
+        private static readonly GUIContent CaptureLabel = new GUIContent(MenuLang.T("Press a key or combination...   Esc cancels"));
+        private static readonly GUIContent NotBoundLabel = new GUIContent(MenuLang.T("Not bound"));
         private static readonly GUIContent PlusLabel = new GUIContent("+");
-        private static readonly GUIContent UnbindLabel = new GUIContent("×", "Unbind");
-        private static readonly GUIContent KeyTip = new GUIContent(string.Empty, "Click, then press the key or combination to bind");
+        private static readonly GUIContent UnbindLabel = new GUIContent("×", MenuLang.T("Unbind"));
+        private static readonly GUIContent KeyTip = new GUIContent(string.Empty, MenuLang.T("Click, then press the key or combination to bind"));
 
         private static readonly KeyCode[] ModifierKeys =
         {
@@ -555,7 +555,7 @@ namespace BetterBepInEx
             }
             catch (Exception)
             {
-                SetStatus("\"" + text + "\" is not a valid value for " + row.Name.text + ".", true);
+                SetStatus(MenuLang.F("\"{0}\" is not a valid value for {1}.", text, row.Name.text), true);
                 return;
             }
 
@@ -994,7 +994,7 @@ namespace BetterBepInEx
 
             if (pressed.Count == 1 && pressed[0] == KeyCode.Escape)
             {
-                SetStatus("Kept " + ShortcutText(row.Setting.Get()) + ".");
+                SetStatus(MenuLang.F("Kept {0}.", ShortcutText(row.Setting.Get())));
                 return;
             }
 
@@ -1010,7 +1010,7 @@ namespace BetterBepInEx
             {
                 if (row.Options != null && Array.IndexOf(row.Options, main) < 0)
                 {
-                    SetStatus(KeyName(main) + " is not one of the keys " + row.Name.text + " accepts.", true);
+                    SetStatus(MenuLang.F("{0} is not one of the keys {1} accepts.", KeyName(main), row.Name.text), true);
                     return;
                 }
                 value = main;
@@ -1029,13 +1029,13 @@ namespace BetterBepInEx
             {
                 _model.RecordDepth--;
             }
-            SetStatus(row.Name.text + " is now " + ShortcutText(value) + ".");
+            SetStatus(MenuLang.F("{0} is now {1}.", row.Name.text, ShortcutText(value)));
         }
 
         // ------------------------------------------------------------------ color
 
-        private static readonly GUIContent SwatchOpenLabel = new GUIContent(string.Empty, "Click to change the color");
-        private static readonly GUIContent SwatchCloseLabel = new GUIContent(string.Empty, "Click to close");
+        private static readonly GUIContent SwatchOpenLabel = new GUIContent(string.Empty, MenuLang.T("Click to change the color"));
+        private static readonly GUIContent SwatchCloseLabel = new GUIContent(string.Empty, MenuLang.T("Click to close"));
 
         private void DrawColor(Row row)
         {

@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
 using BepInEx;
+using BetterBepInEx.Core;
 using UnityEngine;
 
 namespace BetterBepInEx
@@ -22,8 +23,8 @@ namespace BetterBepInEx
     /// </summary>
     internal sealed partial class MenuWindow
     {
-        private static readonly GUIContent ScreenshotLabel = new GUIContent("Screenshot",
-            "Save a picture of this mod's settings and copy it, ready to paste into Discord");
+        private static readonly GUIContent ScreenshotLabel = new GUIContent(MenuLang.T("Screenshot"),
+            MenuLang.T("Save a picture of this mod's settings and copy it, ready to paste into Discord"));
 
         private static readonly object SnapshotPillKey = new object();
 
@@ -125,22 +126,22 @@ namespace BetterBepInEx
 
             if (failure != null || files.Count == 0)
             {
-                SetStatus("No screenshot: " + (failure ?? "nothing was saved") + ".", true);
+                SetStatus(MenuLang.F("No screenshot: {0}.", MenuLang.T(failure ?? "nothing was saved")), true);
                 return;
             }
             string folder = SnapshotFolderShown;
             if (files.Count > 1)
             {
-                SetStatus("Saved as " + files.Count + " pictures in " + folder + ", opened for you.");
+                SetStatus(MenuLang.F("Saved as {0} pictures in {1}, opened for you.", files.Count, folder));
                 ShowInExplorer(files[0]);
             }
             else if (copied)
             {
-                SetStatus("Screenshot copied: paste it with Ctrl+V. Also saved in " + folder + ".");
+                SetStatus(MenuLang.F("Screenshot copied: paste it with Ctrl+V. Also saved in {0}.", folder));
             }
             else
             {
-                SetStatus("Screenshot saved in " + folder + ".");
+                SetStatus(MenuLang.F("Screenshot saved in {0}.", folder));
                 ShowInExplorer(files[0]);
             }
             BetterBepInExPlugin.Logger.LogInfo("Saved a screenshot of " + page.DisplayName + "'s settings: " + string.Join(", ", files.ToArray()));
@@ -440,9 +441,9 @@ namespace BetterBepInEx
                 }
             }
             y += U(6);
-            string summary = shown + (shown == 1 ? " setting, " : " settings, ")
-                             + (changed == 0 ? "all at their defaults." : changed + " changed from default (marked with a bar).")
-                             + (left > 0 ? "  " + left + " advanced not shown." : string.Empty);
+            string summary = MenuLang.Count(shown, "{0} setting", "{0} settings") + ", "
+                             + (changed == 0 ? MenuLang.T("all at their defaults.") : MenuLang.F("{0} changed from default (marked with a bar).", changed))
+                             + (left > 0 ? "  " + MenuLang.F("{0} advanced not shown.", left) : string.Empty);
             AddSnapText(s, ref y, new GUIContent(summary), _skin.Muted, inner);
 
             bool sectionNames = page.Sections.Count > 1 || page.Sections.Count == 1 && page.Sections[0].Name.Length > 0;
@@ -491,7 +492,7 @@ namespace BetterBepInEx
             float defH = 0f;
             if (row.IsChanged)
             {
-                def = new GUIContent("Default: " + DefaultText(row));
+                def = new GUIContent(MenuLang.F("Default: {0}", DefaultText(row)));
                 defH = UMath.Ceil(_skin.Small.CalcHeight(def, textWidth));
             }
 
@@ -535,7 +536,7 @@ namespace BetterBepInEx
                     return value is Color c ? "#" + ColorUtility.ToHtmlStringRGBA(c) : FormatValue(row, value);
                 default:
                     string text = FormatValue(row, value);
-                    return text.Length == 0 ? "(empty)" : text;
+                    return text.Length == 0 ? MenuLang.T("(empty)") : text;
             }
         }
 
